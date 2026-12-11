@@ -12,7 +12,7 @@ function generateSmartSuggestion() {
   const box = document.getElementById('smartSuggestionBox');
   if (eggs <= 0) { box.style.display = 'none'; return; }
 
-  const turners = appData.incubators.filter(i => i.type === 'turner');
+  const turners = appData.incubators.filter(i => i.type === 'turner' && !i.fault);
   let best = null;
   for (const inc of turners) {
     for (let s = 1; s <= inc.shelvesCount; s++) {
@@ -39,7 +39,7 @@ function generateSmartSuggestion() {
     const moveDate = bird ? addDaysToDate(document.getElementById('batchDate').value || getTodayStr(), bird.moveDay) : '';
     box.innerHTML = `<strong>💡 اقتراح التوزيع:</strong> ضع (${eggs} بيضة) في <strong>${best.inc.name} - رف ${best.shelf}</strong> (${best.reason}).<br>📅 النقل لحاضنة الفقس: <strong>${moveDate}</strong>`;
   } else {
-    box.innerHTML = `<strong>⚠️ تنبيه:</strong> الكمية (${eggs}) أكبر من سعة الرف الواحد المتاح.`;
+    box.innerHTML = `<strong>⚠️ تنبيه:</strong> الكمية (${eggs}) أكبر من سعة الرف الواحد المتاح في الفقاسات السليمة.`;
   }
 }
 
@@ -52,8 +52,10 @@ async function handleAddBatch(e) {
   const startDate = document.getElementById('batchDate').value;
   if (!eggCount || eggCount <= 0) return alert('الرجاء إدخال عدد البيض');
 
-  const bird = appData.birds.find(b => b.id === birdId);
   const inc = appData.incubators.find(i => i.id === incubatorId);
+  if (inc && inc.fault && !confirm(`⚠️ تنبيه: (${inc.name}) مسجلة كمتعطلة (${inc.fault.issue}). هل تريد الإدخال فيها رغم العطل؟`)) return;
+
+  const bird = appData.birds.find(b => b.id === birdId);
   appData.batches.push({ id: 'b_' + Date.now(), birdId, incubatorId, shelf, eggCount, startDate });
   document.getElementById('batchEggs').value = '';
   document.getElementById('traysInput').value = '';
