@@ -84,7 +84,15 @@
   </div>
 
   <div id="tab-archive" class="tab-content">
-    <div class="card-title"><span>📊 السجل والمالية</span><div><button class="btn btn-orange btn-sm" onclick="recordNewExpense()">🛒 شراء</button> <button class="btn btn-blue btn-sm" onclick="shareArchiveReportWhatsApp()">📤 واتساب</button></div></div>
+    <div class="card-title" style="flex-wrap:wrap; gap:6px;">
+      <span>📊 السجل والمالية</span>
+      <div style="display:flex; gap:4px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" style="width:auto;" onclick="recordGeneralSale()">💵 بيع</button>
+        <button class="btn btn-orange btn-sm" onclick="recordNewExpense()">🛒 شراء</button>
+        <button class="btn btn-blue btn-sm" onclick="exportFinanceToExcel()">📥 Excel</button>
+        <button class="btn btn-blue btn-sm" onclick="shareArchiveReportWhatsApp()">📤 واتساب</button>
+      </div>
+    </div>
     <div id="archiveList"></div>
   </div>
 
@@ -132,6 +140,10 @@
 <script src="tasks.js"></script>
 <script src="incubators.js"></script>
 <script src="settings.js"></script>
+<script src="finance.js"></script>
+<script src="finance_ui.js"></script>
+<script src="finance_settlements.js"></script>
+<script src="excel_export.js"></script>
 <script src="sales.js"></script>
 <script src="expenses.js"></script>
 <script src="reports.js"></script>
