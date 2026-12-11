@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>egg-hatchery - مفقس الطيور</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1b5e20">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loginOverlay" class="login-overlay">
+  <form class="login-box" onsubmit="handleLogin(event)">
+    <h2 style="color:var(--primary); margin-bottom:12px; text-align:center;">🐣 تسجيل دخول الشركاء</h2>
+    <div class="form-group">
+      <label>اسمك (سيظهر في سجل العمليات)</label>
+      <input type="text" id="loginName" class="form-control" placeholder="مثال: أحمد" required>
+    </div>
+    <div class="form-group">
+      <label>رمز الدخول المشترك (الافتراضي: 1234)</label>
+      <input type="password" id="loginPin" class="form-control" value="1234" required>
+    </div>
+    <div class="form-group">
+      <label>رابط Firebase للمزامنة (اختياري الآن)</label>
+      <input type="url" id="loginFbUrl" class="form-control" placeholder="https://firebaseio.com">
+    </div>
+    <button type="submit" class="btn btn-primary">دخول للمفقس ➔</button>
+  </form>
+</div>
+
+<header>
+  <div>
+    <h1>🐣 egg-hatchery</h1>
+    <p>نظام إدارة التفقيس المشترك</p>
+  </div>
+  <div id="headerUserName" class="user-badge" onclick="handleLogout()">👤 دخول</div>
+</header>
+
+<div class="container">
+  <div id="tab-tasks" class="tab-content active">
+    <div class="card-title"><span>📋 مهام اليوم (الرش والنقل)</span></div>
+    <div id="tasksList"></div>
+    <div class="card" style="margin-top:15px;">
+      <div class="card-title"><span>🕒 آخر حركات الشركاء</span></div>
+      <div id="recentLogsList"></div>
+    </div>
+  </div>
+
+  <div id="tab-incubators" class="tab-content">
+    <div class="card-title"><span>🏭 حالة الفقاسات والرفوف</span></div>
+    <div id="incubatorsList"></div>
+  </div>
+
+  <div id="tab-add" class="tab-content">
+    <form class="card" onsubmit="handleAddBatch(event)">
+      <div class="card-title"><span>➕ إدخال دفعة بيض جديدة</span></div>
+      <div class="form-group">
+        <label>نوع الطائر</label>
+        <select id="batchBird" class="form-control" onchange="generateSmartSuggestion()"></select>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>عدد الأطباق (30 بيضة)</label>
+          <input type="number" step="0.5" id="traysInput" class="form-control" placeholder="مثال: 3.5" oninput="calculateEggsFromTrays()">
+        </div>
+        <div class="form-group">
+          <label>أو عدد البيض مباشرة</label>
+          <input type="number" id="batchEggs" class="form-control" placeholder="العدد" oninput="generateSmartSuggestion()" required>
+        </div>
+      </div>
+      <div id="smartSuggestionBox" class="suggestion-box" style="display:none;"></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>الفقاسة</label>
+          <select id="batchIncubator" class="form-control" onchange="updateShelfOptions()"></select>
+        </div>
+        <div class="form-group">
+          <label>رقم الرف</label>
+          <select id="batchShelf" class="form-control"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>تاريخ الإدخال</label>
+        <input type="date" id="batchDate" class="form-control" required>
+      </div>
+      <button type="submit" class="btn btn-primary">حفظ وإدخال للفقاسة ✅</button>
+    </form>
+  </div>
+
+  <div id="tab-archive" class="tab-content">
+    <div class="card-title"><span>📊 سجل الإنتاجية ونسب الفقس</span></div>
+    <div id="archiveList"></div>
+  </div>
+
+  <div id="tab-settings" class="tab-content">
+    <div class="card">
+      <div class="card-title"><span>☁️ المزامنة بين الشركاء</span></div>
+      <div class="form-group">
+        <label>رابط Firebase Realtime Database</label>
+        <input type="url" id="setFbUrl" class="form-control" placeholder="https://firebaseio.com">
+      </div>
+      <div class="form-group">
+        <label>رمز دخول الفريق (PIN)</label>
+        <input type="text" id="setTeamPin" class="form-control">
+      </div>
+      <button class="btn btn-primary" onclick="saveCloudSettings()">حفظ إعدادات المزامنة</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🏭 الفقاسات والرفوف</span><button class="btn btn-blue btn-sm" onclick="addNewIncubator()">+ إضافة</button></div>
+      <div id="settingsIncubators"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🦆 أنواع الطيور والمواعيد</span><button class="btn btn-blue btn-sm" onclick="addNewBird()">+ إضافة</button></div>
+      <div id="settingsBirds"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>👥 الشركاء المسجلون</span></div>
+      <div id="settingsUsers"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button id="nav-tasks" class="nav-btn active" onclick="switchTab('tasks')"><span class="icon">📋</span>المهام</button>
+  <button id="nav-incubators" class="nav-btn" onclick="switchTab('incubators')"><span class="icon">🏭</span>الفقاسات</button>
+  <button id="nav-add" class="nav-btn" onclick="switchTab('add')"><span class="icon">➕</span>إدخال</button>
+  <button id="nav-archive" class="nav-btn" onclick="switchTab('archive')"><span class="icon">📊</span>السجل</button>
+  <button id="nav-settings" class="nav-btn" onclick="switchTab('settings')"><span class="icon">⚙️</span>الإعدادات</button>
+</nav>
+
+<script src="database.js"></script>
+<script src="logic.js"></script>
+<script src="incubators.js"></script>
+<script src="settings.js"></script>
+<script src="admin.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
