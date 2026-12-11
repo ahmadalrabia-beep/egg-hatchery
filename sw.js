@@ -1,4 +1,4 @@
-const CACHE_NAME = 'egg-hatchery-v4';
+const CACHE_NAME = 'egg-hatchery-v5';
 const ASSETS = [
   '/egg-hatchery/',
   '/egg-hatchery/index.html',
