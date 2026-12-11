@@ -30,7 +30,8 @@ async function recordSaleForBatch(idx) {
                 `📦 الكمية المباعة: *${qty}* (سعر الحبة: ${unitPrice} ريال)\n` +
                 `💵 الإجمالي المحصّل: *${saleTotal} ريال*\n` +
                 `🤝 المشتري: ${buyer}`;
-    window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+        window.open('https://wa.me' + '?text=' + encodeURIComponent(msg), '_blank');
+
   }
 }
 
