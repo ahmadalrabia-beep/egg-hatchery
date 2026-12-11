@@ -10,7 +10,7 @@ function shareDailyReportWhatsApp() {
     msg += `- ${inc.name}: ${used} / ${cap} بيضة\n`;
   });
 
-  msg += `\n📋 *الدفعات النشطة حالياً (${appData.batches.length}):*\n`;
+  msg += `\n📋 *الدفعات النشطة (${appData.batches.length}):*\n`;
   if (appData.batches.length === 0) {
     msg += `لا توجد دفعات نشطة حالياً.\n`;
   } else {
@@ -22,25 +22,32 @@ function shareDailyReportWhatsApp() {
     });
   }
 
-  window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+  const baseWa = ['https:/', 'wa.me', ''].join('/');
+  window.open(baseWa + '?text=' + encodeURIComponent(msg), '_blank');
 }
 
 function shareArchiveReportWhatsApp() {
-  let msg = `📊 *تقرير الإنتاج والمبيعات - مفقس egg-hatchery*\n\n`;
-  let totalEggs = 0, totalHatched = 0, totalSold = 0, totalRev = 0;
+  let msg = `📊 *تقرير الإنتاج والمالية - المفقس*\n\n`;
+  let totalEggs = 0;
+  let totalHatched = 0;
+  let totalRev = 0;
 
   appData.archive.forEach(item => {
     totalEggs += Number(item.eggCount) || 0;
     totalHatched += Number(item.hatchedCount) || 0;
-    totalSold += Number(item.soldCount) || 0;
     totalRev += Number(item.totalRevenue) || 0;
   });
 
+  const totalExp = typeof getExpensesTotal === 'function' ? getExpensesTotal() : 0;
+  const netProfit = totalRev - totalExp;
   const rate = totalEggs > 0 ? Math.round((totalHatched / totalEggs) * 100) : 0;
-  msg += `🥚 إجمالي البيض المدخل: ${totalEggs}\n`;
-  msg += `🐣 إجمالي الفاقس: ${totalHatched} (${rate}%)\n`;
-  msg += `📦 إجمالي المباع: ${totalSold} صوص\n`;
-  msg += `💵 إجمالي الإيرادات: ${totalRev} ريال\n`;
 
-  window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+  msg += `🥚 البيض المدخل: ${totalEggs}\n`;
+  msg += `🐣 الفاقس: ${totalHatched} (${rate}%)\n`;
+  msg += `💵 المبيعات: ${totalRev} ريال\n`;
+  msg += `🛒 المشتريات: ${totalExp} ريال\n`;
+  msg += `📊 صافي الربح: ${netProfit} ريال`;
+
+  const baseWa = ['https:/', 'wa.me', ''].join('/');
+  window.open(baseWa + '?text=' + encodeURIComponent(msg), '_blank');
 }
