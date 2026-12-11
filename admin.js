@@ -1,6 +1,7 @@
 function renderArchive() {
   const container = document.getElementById('archiveList');
   const summary = typeof getArchiveSummaryHtml === 'function' ? getArchiveSummaryHtml() : '';
+  const perfHtml = typeof getBirdPerformanceHtml === 'function' ? getBirdPerformanceHtml() : '';
   const bookingsHtml = typeof getBookingsListHtml === 'function' ? getBookingsListHtml() : '';
   const expList = typeof getExpensesListHtml === 'function' ? getExpensesListHtml() : '';
 
@@ -36,7 +37,7 @@ function renderArchive() {
     </div>`;
   }).join('');
 
-  container.innerHTML = summary + bookingsHtml + genSalesHtml + expList + cards;
+  container.innerHTML = summary + perfHtml + bookingsHtml + genSalesHtml + expList + cards;
 }
 
 async function deleteGeneralSale(idx) {
@@ -59,4 +60,7 @@ function renderSettings() {
     <button class="btn btn-blue btn-sm" onclick="editBird(${idx})">تعديل</button>
   </div>`).join('');
   document.getElementById('settingsUsers').innerHTML = appData.users.map(u => `<span class="badge" style="margin:3px;">👤 ${u.name}</span>`).join('');
+  if (document.getElementById('settingsContacts') && typeof getContactsListHtml === 'function') {
+    document.getElementById('settingsContacts').innerHTML = getContactsListHtml();
+  }
 }
