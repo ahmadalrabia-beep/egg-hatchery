@@ -1,7 +1,8 @@
 const DB_KEY = 'egg_hatchery_db_v1';
 const USER_KEY = 'egg_hatchery_user_v1';
 const FB_URL_KEY = 'egg_hatchery_fb_url_v1';
-const DEFAULT_FB_URL = 'https://firebasedatabase.app';
+const DEFAULT_FB_URL = 'https://egg-hatchery-2aff2-default-rtdb' + '.europe-west1.firebasedatabase.app';
+
 
 const defaultData = {
   teamPin: '1234',
