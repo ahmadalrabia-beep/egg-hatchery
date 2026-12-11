@@ -1,5 +1,5 @@
 async function recordNewExpense() {
-  const category = prompt('نوع المصروف أو الشراء (مثال: شراء بيض / أعلاف / كهرباء):', 'شراء بيض مخصب');
+  const category = prompt('نوع المصروف أو الشراء (مثال: شراء بيض / أعلاف / كهرباء):', '');
   if (!category) return;
   const details = prompt('التفاصيل والكمية (مثال: 10 أطباق بيض بط):', '') || '-';
   const amount = Number(prompt('المبلغ الإجمالي المدفوع (بالريال):', '')) || 0;
@@ -28,9 +28,10 @@ async function recordNewExpense() {
 }
 
 async function deleteExpense(idx) {
+  if (typeof checkManagerPin === 'function' && !checkManagerPin()) return;
   if (!confirm('هل أنت متأكد من حذف هذه العملية؟')) return;
   const removed = appData.expenses.splice(idx, 1)[0];
-  await saveDB(`حذف مصروف (${removed.category}): ${removed.amount} ريال`);
+  await saveDB(`حذف المدير مصروف (${removed.category}): ${removed.amount} ريال`);
   renderAll();
 }
 
@@ -47,7 +48,7 @@ function getExpensesListHtml() {
         <strong>🛒 ${exp.category}</strong> (${exp.amount} ريال)<br>
         <span style="font-size:0.8rem; color:var(--muted);">${exp.details} | ${exp.date} (${exp.buyer})</span>
       </div>
-      <button class="btn btn-danger" onclick="deleteExpense(${idx})">حذف</button>
+      <button class="btn btn-danger" onclick="deleteExpense(${idx})">🔒 حذف</button>
     </div>
   `).join('');
 
