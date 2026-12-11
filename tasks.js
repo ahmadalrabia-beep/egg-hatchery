@@ -14,6 +14,7 @@ function renderTasks() {
 
   const forecastHtml = typeof getHatcherForecastHtml === 'function' ? getHatcherForecastHtml() : '';
   const checksHtml = typeof getDailyChecksHtml === 'function' ? getDailyChecksHtml() : '';
+  const vacHtml = typeof getVaccinationTasksHtml === 'function' ? getVaccinationTasksHtml() : '';
 
   appData.batches.forEach(batch => {
     const bird = appData.birds.find(b => b.id === batch.birdId);
@@ -41,7 +42,7 @@ function renderTasks() {
     }
   });
 
-  const tasksBody = tasksCount === 0 ? '<div class="card" style="text-align:center; color:var(--muted); padding:20px;">🎉 لا توجد مهام رش أو نقل متبقية اليوم!</div>' : html;
+  const tasksBody = (tasksCount === 0 && !vacHtml) ? '<div class="card" style="text-align:center; color:var(--muted); padding:20px;">🎉 لا توجد مهام رش أو نقل أو تحصين متبقية اليوم!</div>' : (vacHtml + html);
   container.innerHTML = forecastHtml + checksHtml + tasksBody;
 
   const logsContainer = document.getElementById('recentLogsList');
