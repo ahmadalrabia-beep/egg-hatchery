@@ -12,6 +12,9 @@ function renderTasks() {
   let html = '';
   let tasksCount = 0;
 
+  const forecastHtml = typeof getHatcherForecastHtml === 'function' ? getHatcherForecastHtml() : '';
+  const checksHtml = typeof getDailyChecksHtml === 'function' ? getDailyChecksHtml() : '';
+
   appData.batches.forEach(batch => {
     const bird = appData.birds.find(b => b.id === batch.birdId);
     const inc = appData.incubators.find(i => i.id === batch.incubatorId);
@@ -38,7 +41,8 @@ function renderTasks() {
     }
   });
 
-  container.innerHTML = tasksCount === 0 ? '<div class="card" style="text-align:center; color:var(--muted); padding:20px;">🎉 لا توجد مهام رش أو نقل متبقية اليوم!</div>' : html;
+  const tasksBody = tasksCount === 0 ? '<div class="card" style="text-align:center; color:var(--muted); padding:20px;">🎉 لا توجد مهام رش أو نقل متبقية اليوم!</div>' : html;
+  container.innerHTML = forecastHtml + checksHtml + tasksBody;
 
   const logsContainer = document.getElementById('recentLogsList');
   logsContainer.innerHTML = appData.activityLogs.length === 0 ? '<p style="color:var(--muted); font-size:0.85rem;">لا توجد نشاطات بعد.</p>' : appData.activityLogs.slice(0, 10).map(log => `<div class="log-item"><span><strong>${log.user}:</strong> ${log.action}</span><span style="color:var(--muted); font-size:0.75rem;">${log.time}</span></div>`).join('');
