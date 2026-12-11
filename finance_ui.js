@@ -24,7 +24,8 @@ function getPartnersFinanceHtml() {
       <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
         <button class="btn btn-sm" style="background:#e2e8f0; color:var(--text);" onclick="adminSetBankOpening()">🏦 رصيد البنك</button>
         <button class="btn btn-sm" style="background:#e2e8f0; color:var(--text);" onclick="adminAddOldDebt()">📝 ذمة سابقة</button>
-        <button class="btn btn-primary btn-sm" style="width:auto;" onclick="adminRecordSettlement()">✅ تسوية / إيداع بنكي</button>
+        <button class="btn btn-orange btn-sm" onclick="calculateProfitDistribution()">⚖️ توزيع الأرباح</button>
+        <button class="btn btn-primary btn-sm" style="width:auto;" onclick="adminRecordSettlement()">✅ تسوية بنكية</button>
       </div>
     </div>
   `;
