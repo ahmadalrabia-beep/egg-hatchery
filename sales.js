@@ -19,15 +19,13 @@ async function recordSaleForBatch(idx) {
   if (!item.salesHistory) item.salesHistory = [];
   item.salesHistory.push({ date: getTodayStr(), qty, unitPrice, total: saleTotal, buyer, seller });
 
-  await saveDB(`سجّل بيع ${qty} (${item.birdName}) بمبلغ ${saleTotal} ريال`);
+  await saveDB(`💰 بيع: ${qty} (${item.birdName}) بمبلغ ${saleTotal} ريال`);
   renderAll();
 
   if (confirm('تم تسجيل البيع! هل تريد إرسال الإشعار للواتساب؟')) {
-    const msg = `💰 *إشعار مبيعات - المفقس*\n📅 التاريخ: ${getTodayStr()}\n👤 البائع: ${seller}\n🐣 الصنف: ${item.birdName}\n📦 الكمية: *${qty}* (سعر الحبة: ${unitPrice} ريال)\n💵 الإجمالي: *${saleTotal} ريال*\n🤝 المشتري: ${buyer}`;
-    const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg);
-        const baseWa = ['https:/', 'wa.me', ''].join('/');
+    const msg = `💰 *إشعار مبيعات - المفقس*\n📅 التاريخ: ${getTodayStr()}\n👤 البائع: *${seller}*\n🐣 الصنف: ${item.birdName}\n📦 الكمية: *${qty}* (سعر الحبة: ${unitPrice} ريال)\n💵 الإجمالي: *${saleTotal} ريال*\n🤝 المشتري: ${buyer}`;
+    const baseWa = ['https:/', 'wa.me', ''].join('/');
     window.location.href = baseWa + '?text=' + encodeURIComponent(msg);
-
   }
 }
 
@@ -39,21 +37,28 @@ function getArchiveSummaryHtml() {
     totalMoney += Number(item.totalRevenue) || 0;
   });
 
+  if (appData.generalSales) {
+    appData.generalSales.forEach(gs => {
+      totalMoney += Number(gs.total) || 0;
+    });
+  }
+
   const totalExp = typeof getExpensesTotal === 'function' ? getExpensesTotal() : 0;
   const netProfit = totalMoney - totalExp;
   const avgRate = totalEggs > 0 ? Math.round((totalHatched / totalEggs) * 100) : 0;
+  const partnersCard = typeof getPartnersFinanceHtml === 'function' ? getPartnersFinanceHtml() : '';
 
-  return `
+  return partnersCard + `
     <div class="card" style="background:#e8f5e9; border-color:var(--primary-light);">
-      <div class="card-title"><span>💰 الملخص المالي والإنتاجي</span></div>
+      <div class="card-title"><span>📊 الملخص العام للإنتاج والمبيعات</span></div>
       <div class="grid-2" style="font-size:0.85rem; line-height:1.7;">
         <div>🥚 البيض: <strong>${totalEggs}</strong></div>
         <div>🐣 الفاقس: <strong>${totalHatched}</strong> (${avgRate}%)</div>
-        <div>💵 المبيعات: <strong style="color:var(--primary);">${totalMoney} ريال</strong></div>
-        <div>🛒 المشتريات: <strong style="color:var(--danger);">${totalExp} ريال</strong></div>
+        <div>💵 إجمالي المبيعات: <strong style="color:var(--primary);">${totalMoney} ريال</strong></div>
+        <div>🛒 إجمالي المشتريات: <strong style="color:var(--danger);">${totalExp} ريال</strong></div>
       </div>
       <div style="margin-top:8px; padding-top:8px; border-top:1px solid #c8e6c9; font-size:0.95rem; text-align:center;">
-        📊 صافي الربح: <strong style="color:${netProfit >= 0 ? 'var(--primary)' : 'var(--danger)'};">${netProfit} ريال</strong>
+        📈 صافي الربح: <strong style="color:${netProfit >= 0 ? 'var(--primary)' : 'var(--danger)'};">${netProfit} ريال</strong>
       </div>
     </div>
   `;
