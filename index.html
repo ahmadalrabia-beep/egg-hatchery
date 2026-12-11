@@ -39,7 +39,7 @@
 
 <div class="container">
   <div id="tab-tasks" class="tab-content active">
-    <div class="card-title"><span>📋 مهام اليوم (الرش والنقل)</span><button class="btn btn-blue btn-sm" onclick="shareDailyReportWhatsApp()">📤 واتساب</button></div>
+    <div class="card-title"><span>📋 مهام اليوم</span><div><button class="btn btn-orange btn-sm" onclick="testNotificationsAndSound()">🔔 الجرس</button> <button class="btn btn-blue btn-sm" onclick="shareDailyReportWhatsApp()">📤 واتساب</button></div></div>
 
     <div id="tasksList"></div>
     <div class="card" style="margin-top:15px;">
@@ -137,6 +137,7 @@
 <script src="settings.js"></script>
  <script src="sales.js"></script> 
   <script src="reports.js"></script>
+  <script src="alerts.js"></script>
 <script src="admin.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
