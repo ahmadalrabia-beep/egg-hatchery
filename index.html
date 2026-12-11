@@ -31,18 +31,19 @@
 
 <header>
   <div>
-    <h1>🐣 egg-hatchery</h1>
-    <p>نظام إدارة التفقيس المشترك</p>
+    <h1>🐣 نظام إدارة التفقيس المشترك</h1>
   </div>
   <div id="headerUserName" class="user-badge" onclick="handleLogout()">👤 دخول</div>
 </header>
+
 
 <div class="container">
   <div id="tab-tasks" class="tab-content active">
     <div class="card-title"><span>📋 مهام اليوم</span><div><button class="btn btn-orange btn-sm" onclick="testNotificationsAndSound()">🔔 الجرس</button> <button class="btn btn-blue btn-sm" onclick="shareDailyReportWhatsApp()">📤 واتساب</button></div></div>
     <div id="tasksList"></div>
     <div class="card" style="margin-top:15px;">
-      <div class="card-title"><span>🕒 آخر حركات الشركاء</span></div>
+      <div class="card-title"><span>🕒 آخر حركات الشركاء</span><button class="btn btn-danger" onclick="clearActivityLogs()">مسح السجل 🗑️</button></div>
+
       <div id="recentLogsList"></div>
     </div>
   </div>
