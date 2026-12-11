@@ -12,6 +12,7 @@ function renderTasks() {
   let html = '';
   let tasksCount = 0;
 
+  const faultsHtml = typeof getActiveFaultsHtml === 'function' ? getActiveFaultsHtml() : '';
   const forecastHtml = typeof getHatcherForecastHtml === 'function' ? getHatcherForecastHtml() : '';
   const checksHtml = typeof getDailyChecksHtml === 'function' ? getDailyChecksHtml() : '';
   const vacHtml = typeof getVaccinationTasksHtml === 'function' ? getVaccinationTasksHtml() : '';
@@ -43,7 +44,7 @@ function renderTasks() {
   });
 
   const tasksBody = (tasksCount === 0 && !vacHtml) ? '<div class="card" style="text-align:center; color:var(--muted); padding:20px;">🎉 لا توجد مهام رش أو نقل أو تحصين متبقية اليوم!</div>' : (vacHtml + html);
-  container.innerHTML = forecastHtml + checksHtml + tasksBody;
+  container.innerHTML = faultsHtml + forecastHtml + checksHtml + tasksBody;
 
   const logsContainer = document.getElementById('recentLogsList');
   logsContainer.innerHTML = appData.activityLogs.length === 0 ? '<p style="color:var(--muted); font-size:0.85rem;">لا توجد نشاطات بعد.</p>' : appData.activityLogs.slice(0, 10).map(log => `<div class="log-item"><span><strong>${log.user}:</strong> ${log.action}</span><span style="color:var(--muted); font-size:0.75rem;">${log.time}</span></div>`).join('');
