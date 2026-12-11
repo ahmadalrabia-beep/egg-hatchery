@@ -19,7 +19,8 @@ function renderArchive() {
 
   const cards = appData.archive.map((item, idx) => {
     const sold = Number(item.soldCount) || 0;
-    const rem = item.hatchedCount - sold;
+    const dead = Number(item.deadCount) || 0;
+    const rem = item.hatchedCount - sold - dead;
     const rev = Number(item.totalRevenue) || 0;
     return `<div class="card">
       <div class="card-title">
@@ -27,10 +28,10 @@ function renderArchive() {
         <span class="badge" style="background:#e8f5e9; color:var(--primary);">نسبة الفقس: ${item.hatchRate}%</span>
       </div>
       <p style="font-size:0.85rem; color:var(--muted); line-height:1.6;">
-        الإدخال: ${item.startDate} | الفقس: ${item.endDate} | المدخل: <strong>${item.eggCount}</strong> | الفاقس: <strong>${item.hatchedCount}</strong><br>
-        المباع: <strong>${sold}</strong> | المتبقي: <strong>${rem}</strong> | المحصّل: <strong>${rev} ريال</strong>
+        الإدخال: ${item.startDate} | الفقس: ${item.endDate} | الفاقس: <strong>${item.hatchedCount}</strong><br>
+        المباع: <strong>${sold}</strong> | النفوق: <strong>${dead}</strong> | المتبقي: <strong>${rem}</strong> | المحصّل: <strong>${rev} ريال</strong>
       </p>
-      ${rem > 0 ? `<button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="recordSaleForBatch(${idx})">💰 تسجيل بيع</button>` : `<div style="margin-top:6px; font-size:0.8rem; color:var(--primary); font-weight:bold;">✅ تم بيع كامل الإنتاج</div>`}
+      ${rem > 0 ? `<div style="margin-top:8px; display:flex; gap:6px;"><button class="btn btn-primary btn-sm" style="width:auto;" onclick="recordSaleForBatch(${idx})">💰 بيع</button><button class="btn btn-danger" onclick="recordMortality(${idx})">⚠️ نفوق</button></div>` : `<div style="margin-top:6px; font-size:0.8rem; color:var(--primary); font-weight:bold;">✅ تم تصريف كامل الدفعة</div>`}
     </div>`;
   }).join('');
 
