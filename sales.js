@@ -25,7 +25,9 @@ async function recordSaleForBatch(idx) {
   if (confirm('تم تسجيل البيع! هل تريد إرسال الإشعار للواتساب؟')) {
     const msg = `💰 *إشعار مبيعات - المفقس*\n📅 التاريخ: ${getTodayStr()}\n👤 البائع: ${seller}\n🐣 الصنف: ${item.birdName}\n📦 الكمية: *${qty}* (سعر الحبة: ${unitPrice} ريال)\n💵 الإجمالي: *${saleTotal} ريال*\n🤝 المشتري: ${buyer}`;
     const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg);
-    window.open(waUrl, '_blank');
+        const baseWa = ['https:/', 'wa.me', ''].join('/');
+    window.location.href = baseWa + '?text=' + encodeURIComponent(msg);
+
   }
 }
 
