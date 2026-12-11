@@ -6,7 +6,7 @@ async function recordSaleForBatch(idx) {
   const remaining = item.hatchedCount - prevSold;
   if (remaining <= 0) return alert('تم بيع كامل إنتاج هذه الدفعة!');
 
-  const qty = Number(prompt(`الفاقس: ${item.hatchedCount} | المتبقي: ${remaining}\nكم صوصاً تم بيعه الآن؟`, remaining)) || 0;
+  const qty = Number(prompt(`الفاقس: ${item.hatchedCount} | المتبقي: ${remaining}\nكم صوصاً تم بيعه؟`, remaining)) || 0;
   if (qty <= 0 || qty > remaining) return alert('الكمية غير صحيحة!');
 
   const unitPrice = Number(prompt('سعر الصوص الواحد (بالريال)؟', '5')) || 0;
@@ -22,25 +22,18 @@ async function recordSaleForBatch(idx) {
   await saveDB(`سجّل بيع ${qty} (${item.birdName}) بمبلغ ${saleTotal} ريال`);
   renderAll();
 
-  if (confirm('تم تسجيل البيع! هل تريد إرسال إشعار البيع لمجموعة الواتساب الآن؟')) {
-    const msg = `💰 *إشعار مبيعات - المفقس*\n` +
-                `📅 التاريخ: ${getTodayStr()}\n` +
-                `👤 البائع: ${seller}\n` +
-                `🐣 الصنف: ${item.birdName}\n` +
-                `📦 الكمية المباعة: *${qty}* (سعر الحبة: ${unitPrice} ريال)\n` +
-                `💵 الإجمالي المحصّل: *${saleTotal} ريال*\n` +
-                `🤝 المشتري: ${buyer}`;
-        window.open('https://wa.me' + '?text=' + encodeURIComponent(msg), '_blank');
-
+  if (confirm('تم تسجيل البيع! هل تريد إرسال الإشعار للواتساب؟')) {
+    const msg = `💰 *إشعار مبيعات - المفقس*\n📅 التاريخ: ${getTodayStr()}\n👤 البائع: ${seller}\n🐣 الصنف: ${item.birdName}\n📦 الكمية: *${qty}* (سعر الحبة: ${unitPrice} ريال)\n💵 الإجمالي: *${saleTotal} ريال*\n🤝 المشتري: ${buyer}`;
+    const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg);
+    window.open(waUrl, '_blank');
   }
 }
 
 function getArchiveSummaryHtml() {
-  let totalEggs = 0, totalHatched = 0, totalSold = 0, totalMoney = 0;
+  let totalEggs = 0, totalHatched = 0, totalMoney = 0;
   appData.archive.forEach(item => {
     totalEggs += Number(item.eggCount) || 0;
     totalHatched += Number(item.hatchedCount) || 0;
-    totalSold += Number(item.soldCount) || 0;
     totalMoney += Number(item.totalRevenue) || 0;
   });
 
