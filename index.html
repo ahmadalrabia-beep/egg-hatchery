@@ -39,7 +39,8 @@
 
 <div class="container">
   <div id="tab-tasks" class="tab-content active">
-    <div class="card-title"><span>📋 مهام اليوم (الرش والنقل)</span></div>
+    <div class="card-title"><span>📋 مهام اليوم (الرش والنقل)</span><button class="btn btn-blue btn-sm" onclick="shareDailyReportWhatsApp()">📤 واتساب</button></div>
+
     <div id="tasksList"></div>
     <div class="card" style="margin-top:15px;">
       <div class="card-title"><span>🕒 آخر حركات الشركاء</span></div>
@@ -89,7 +90,8 @@
   </div>
 
   <div id="tab-archive" class="tab-content">
-    <div class="card-title"><span>📊 سجل الإنتاجية ونسب الفقس</span></div>
+    <div class="card-title"><span>📊 سجل الإنتاجية ونسب الفقس</span><button class="btn btn-blue btn-sm" onclick="shareArchiveReportWhatsApp()">📤 واتساب</button></div>
+
     <div id="archiveList"></div>
   </div>
 
@@ -134,6 +136,7 @@
 <script src="incubators.js"></script>
 <script src="settings.js"></script>
  <script src="sales.js"></script> 
+  <script src="reports.js"></script>
 <script src="admin.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
