@@ -60,6 +60,12 @@ async function editBird(idx) {
 function requestNotificationPermission() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
 }
+async function clearActivityLogs() {
+  if (!confirm('هل تريد مسح جميع الحركات السابقة من السجل؟')) return;
+  appData.activityLogs = [];
+  await saveDB('قام بتنظيف سجل الحركات');
+  renderAll();
+}
 
 function sendSystemNotification(title, body) {
   if ('Notification' in window && Notification.permission === 'granted') {
