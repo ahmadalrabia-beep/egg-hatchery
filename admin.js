@@ -1,6 +1,7 @@
 function renderArchive() {
   const container = document.getElementById('archiveList');
   const summary = typeof getArchiveSummaryHtml === 'function' ? getArchiveSummaryHtml() : '';
+  const bookingsHtml = typeof getBookingsListHtml === 'function' ? getBookingsListHtml() : '';
   const expList = typeof getExpensesListHtml === 'function' ? getExpensesListHtml() : '';
 
   let genSalesHtml = '';
@@ -35,7 +36,7 @@ function renderArchive() {
     </div>`;
   }).join('');
 
-  container.innerHTML = summary + genSalesHtml + expList + cards;
+  container.innerHTML = summary + bookingsHtml + genSalesHtml + expList + cards;
 }
 
 async function deleteGeneralSale(idx) {
