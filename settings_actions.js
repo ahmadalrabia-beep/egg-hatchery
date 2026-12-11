@@ -1,9 +1,24 @@
+function unlockAdminSettings() {
+  const adminPass = prompt('أدخل رمز المدير لفتح إعدادات المزامنة ورمز الفريق:');
+  if (adminPass === '9999') {
+    document.getElementById('adminCloudCard').style.display = 'block';
+  } else if (adminPass !== null) {
+    alert('رمز المدير غير صحيح!');
+  }
+}
+
+async function clearActivityLogs() {
+  if (!confirm('هل تريد مسح جميع الحركات السابقة من السجل؟')) return;
+  appData.activityLogs = [];
+  await saveDB('قام بتنظيف سجل الحركات');
+  renderAll();
+}
+
 async function saveCloudSettings() {
-  setFirebaseUrl(document.getElementById('setFbUrl').value);
   const pin = document.getElementById('setTeamPin').value.trim();
   if (pin) appData.teamPin = pin;
-  await saveDB('حدّث إعدادات المزامنة ورمز الفريق');
-  alert('تم حفظ الإعدادات وتحديث المزامنة!');
+  await saveDB('حدّث رمز دخول الفريق');
+  alert('تم حفظ رمز الفريق الجديد بنجاح!');
   renderAll();
 }
 
@@ -59,12 +74,6 @@ async function editBird(idx) {
 
 function requestNotificationPermission() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-}
-async function clearActivityLogs() {
-  if (!confirm('هل تريد مسح جميع الحركات السابقة من السجل؟')) return;
-  appData.activityLogs = [];
-  await saveDB('قام بتنظيف سجل الحركات');
-  renderAll();
 }
 
 function sendSystemNotification(title, body) {
