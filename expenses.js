@@ -32,7 +32,8 @@ async function recordNewExpense() {
                 `📌 البند: ${category}\n` +
                 `📝 التفاصيل: ${details || '-'}\n` +
                 `💸 المبلغ المدفوع: *${amount} ريال*`;
-    window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+        window.open('https://wa.me' + '?text=' + encodeURIComponent(msg), '_blank');
+
   }
 }
 
