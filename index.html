@@ -118,6 +118,10 @@
       <button class="btn btn-sm" style="background:#e2e8f0; color:var(--text);" onclick="unlockAdminSettings()">🔒 خيارات المدير</button>
     </div>
     <div class="card">
+      <div class="card-title"><span>📞 دليل العملاء والموردين</span><button class="btn btn-blue btn-sm" onclick="addContactItem()">+ إضافة</button></div>
+      <div id="settingsContacts"></div>
+    </div>
+    <div class="card">
       <div class="card-title"><span>🏭 الفقاسات والرفوف</span><button class="btn btn-blue btn-sm" onclick="addNewIncubator()">+ إضافة</button></div>
       <div id="settingsIncubators"></div>
     </div>
@@ -152,6 +156,8 @@
 <script src="operations.js"></script>
 <script src="forecast_backup.js"></script>
 <script src="bookings_checks.js"></script>
+<script src="analytics_contacts.js"></script>
+<script src="vaccinations.js"></script>
 <script src="sales.js"></script>
 <script src="expenses.js"></script>
 <script src="reports.js"></script>
