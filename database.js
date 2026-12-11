@@ -3,7 +3,6 @@ const USER_KEY = 'egg_hatchery_user_v1';
 const FB_URL_KEY = 'egg_hatchery_fb_url_v1';
 const DEFAULT_FB_URL = 'https://egg-hatchery-2aff2-default-rtdb' + '.europe-west1.firebasedatabase.app';
 
-
 const defaultData = {
   teamPin: '1234',
   users: [],
@@ -23,6 +22,7 @@ const defaultData = {
   ],
   batches: [],
   archive: [],
+  expenses: [],
   completedTasks: {},
   activityLogs: []
 };
@@ -30,12 +30,14 @@ const defaultData = {
 let appData = JSON.parse(JSON.stringify(defaultData));
 
 function getFirebaseUrl() {
-  return localStorage.getItem(FB_URL_KEY) || DEFAULT_FB_URL;
+  const saved = localStorage.getItem(FB_URL_KEY);
+  if (!saved || saved.length < 35) return DEFAULT_FB_URL;
+  return saved;
 }
 
 function setFirebaseUrl(url) {
   const cleanUrl = url.trim().replace(/\/$/, '');
-  localStorage.setItem(FB_URL_KEY, cleanUrl || DEFAULT_FB_URL);
+  localStorage.setItem(FB_URL_KEY, cleanUrl.length >= 35 ? cleanUrl : DEFAULT_FB_URL);
 }
 
 function getCurrentUser() {
@@ -50,6 +52,7 @@ function setCurrentUser(userObj) {
 function logoutUser() {
   localStorage.removeItem(USER_KEY);
 }
+
 async function initDatabase(onDataUpdated) {
   const saved = localStorage.getItem(DB_KEY);
   if (saved) appData = { ...defaultData, ...JSON.parse(saved) };
@@ -68,7 +71,7 @@ async function pullFromCloud() {
   const fbUrl = getFirebaseUrl();
   if (!fbUrl) return false;
   try {
-    const res = await fetch(`${fbUrl}/eggHatcheryData.json`);
+    const res = await fetch(fbUrl + '/eggHatcheryData.json');
     if (!res.ok) return false;
     const cloudData = await res.json();
     if (cloudData) {
@@ -79,6 +82,7 @@ async function pullFromCloud() {
         incubators: cloudData.incubators || defaultData.incubators,
         batches: cloudData.batches || [],
         archive: cloudData.archive || [],
+        expenses: cloudData.expenses || [],
         completedTasks: cloudData.completedTasks || {},
         activityLogs: cloudData.activityLogs || []
       };
@@ -98,7 +102,7 @@ async function pushToCloud() {
   const fbUrl = getFirebaseUrl();
   if (!fbUrl) return;
   try {
-    await fetch(`${fbUrl}/eggHatcheryData.json`, {
+    await fetch(fbUrl + '/eggHatcheryData.json', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(appData)
