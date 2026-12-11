@@ -14,10 +14,12 @@ function notifyNewActivity() {
   const latest = appData.activityLogs[0];
   const currentUser = getCurrentUser();
   if (lastLogId && latest.id !== lastLogId && currentUser && latest.user !== currentUser.name) {
+    if (typeof playAlertBeep === 'function') playAlertBeep('partner');
     sendSystemNotification('تحديث من شريكك: ' + latest.user, latest.action);
   }
   lastLogId = latest.id;
 }
+
 
 function checkAuth() {
   const user = getCurrentUser();
