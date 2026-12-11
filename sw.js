@@ -1,10 +1,11 @@
-const CACHE_NAME = 'egg-hatchery-v5';
+const CACHE_NAME = 'egg-hatchery-v7';
 const ASSETS = [
   '/egg-hatchery/',
   '/egg-hatchery/index.html',
   '/egg-hatchery/style.css',
   '/egg-hatchery/database.js',
   '/egg-hatchery/logic.js',
+  '/egg-hatchery/tasks.js',
   '/egg-hatchery/incubators.js',
   '/egg-hatchery/settings.js',
   '/egg-hatchery/sales.js',
