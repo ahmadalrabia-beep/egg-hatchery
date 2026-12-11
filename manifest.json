@@ -6,16 +6,23 @@
   "start_url": "/egg-hatchery/index.html",
   "scope": "/egg-hatchery/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f0f4f3",
   "theme_color": "#1b5e20",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
     {
+      "src": "https://githubusercontent.com",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/egg-hatchery/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ]
 }
