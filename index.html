@@ -89,6 +89,7 @@
       <div style="display:flex; gap:4px; flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" style="width:auto;" onclick="recordGeneralSale()">💵 بيع</button>
         <button class="btn btn-orange btn-sm" onclick="recordNewExpense()">🛒 شراء</button>
+        <button class="btn btn-blue btn-sm" onclick="addCustomerBooking()">📅 حجز</button>
         <button class="btn btn-blue btn-sm" onclick="exportFinanceToExcel()">📥 Excel</button>
         <button class="btn btn-blue btn-sm" onclick="shareArchiveReportWhatsApp()">📤 واتساب</button>
       </div>
@@ -98,7 +99,7 @@
 
   <div id="tab-settings" class="tab-content">
     <div id="adminCloudCard" class="card" style="display:none;">
-      <div class="card-title"><span>☁️ إعدادات المدير والمزامنة</span></div>
+      <div class="card-title"><span>☁️ إعدادات المدير والنسخ الاحتياطي</span></div>
       <div class="form-group">
         <label>رابط قاعدة البيانات (محمي)</label>
         <input type="password" id="setFbUrl" class="form-control" readonly>
@@ -108,6 +109,10 @@
         <input type="text" id="setTeamPin" class="form-control">
       </div>
       <button class="btn btn-primary" onclick="saveCloudSettings()">حفظ رمز الفريق</button>
+      <div class="grid-2" style="margin-top:10px;">
+        <button class="btn btn-blue btn-sm" onclick="exportFullBackup()">💾 نسخة احتياطية</button>
+        <button class="btn btn-orange btn-sm" onclick="triggerRestoreBackup()">📂 استعادة نسخة</button>
+      </div>
     </div>
     <div style="text-align:left; margin-bottom:10px;">
       <button class="btn btn-sm" style="background:#e2e8f0; color:var(--text);" onclick="unlockAdminSettings()">🔒 خيارات المدير</button>
@@ -145,6 +150,8 @@
 <script src="finance_settlements.js"></script>
 <script src="excel_export.js"></script>
 <script src="operations.js"></script>
+<script src="forecast_backup.js"></script>
+<script src="bookings_checks.js"></script>
 <script src="sales.js"></script>
 <script src="expenses.js"></script>
 <script src="reports.js"></script>
