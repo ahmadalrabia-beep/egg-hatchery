@@ -3,9 +3,18 @@ function renderArchive() {
   const summary = typeof getArchiveSummaryHtml === 'function' ? getArchiveSummaryHtml() : '';
   const expList = typeof getExpensesListHtml === 'function' ? getExpensesListHtml() : '';
 
-  if (appData.archive.length === 0 && !expList) {
-    container.innerHTML = summary + '<div class="card" style="text-align:center; color:var(--muted);">لا توجد دفعات مكتملة أو مشتريات مسجلة بعد.</div>';
-    return;
+  let genSalesHtml = '';
+  if (appData.generalSales && appData.generalSales.length > 0) {
+    const rows = appData.generalSales.map((gs, idx) => `
+      <div style="border-bottom:1px solid var(--border); padding:8px 0; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong>💵 بيع ${gs.birdName}</strong> (${gs.qty} × ${gs.unitPrice} = ${gs.total} ريال)<br>
+          <span style="font-size:0.8rem; color:var(--muted);">${gs.date} | البائع: ${gs.seller} | المشتري: ${gs.buyer}</span>
+        </div>
+        <button class="btn btn-danger" onclick="deleteGeneralSale(${idx})">حذف</button>
+      </div>
+    `).join('');
+    genSalesHtml = `<div class="card"><div class="card-title"><span>💵 سجل مبيعات المخزون السابق</span></div>${rows}</div>`;
   }
 
   const cards = appData.archive.map((item, idx) => {
@@ -18,15 +27,21 @@ function renderArchive() {
         <span class="badge" style="background:#e8f5e9; color:var(--primary);">نسبة الفقس: ${item.hatchRate}%</span>
       </div>
       <p style="font-size:0.85rem; color:var(--muted); line-height:1.6;">
-        الإدخال: ${item.startDate} | الفقس: ${item.endDate}<br>
-        المدخل: <strong>${item.eggCount}</strong> | الفاقس: <strong>${item.hatchedCount}</strong><br>
+        الإدخال: ${item.startDate} | الفقس: ${item.endDate} | المدخل: <strong>${item.eggCount}</strong> | الفاقس: <strong>${item.hatchedCount}</strong><br>
         المباع: <strong>${sold}</strong> | المتبقي: <strong>${rem}</strong> | المحصّل: <strong>${rev} ريال</strong>
       </p>
       ${rem > 0 ? `<button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="recordSaleForBatch(${idx})">💰 تسجيل بيع</button>` : `<div style="margin-top:6px; font-size:0.8rem; color:var(--primary); font-weight:bold;">✅ تم بيع كامل الإنتاج</div>`}
     </div>`;
   }).join('');
 
-  container.innerHTML = summary + expList + cards;
+  container.innerHTML = summary + genSalesHtml + expList + cards;
+}
+
+async function deleteGeneralSale(idx) {
+  if (!confirm('حذف عملية البيع هذه؟')) return;
+  const rem = appData.generalSales.splice(idx, 1)[0];
+  await saveDB(`حذف بيع مخزون سابق (${rem.birdName}): ${rem.total} ريال`);
+  renderAll();
 }
 
 function renderSettings() {
