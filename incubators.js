@@ -20,18 +20,24 @@ function renderIncubators() {
       return `<div style="font-size:0.82rem; padding:6px; background:#f8fafc; border-radius:6px; margin-top:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
         <span><strong>رف ${b.shelf}:</strong> ${bird ? bird.name : ''} (${b.eggCount}) - يوم ${days}/${bird ? bird.totalDays : '?'}</span>
         <div>
-          <button class="btn btn-blue btn-sm" style="padding:3px 7px;" onclick="candleBatch('${b.id}')">🔦 فحص</button>
+          <button class="btn btn-sm" style="background:#e2e8f0; color:var(--text); padding:3px 7px;" onclick="showBatchLabel('${b.id}')">🏷️</button>
+          <button class="btn btn-blue btn-sm" style="padding:3px 7px;" onclick="candleBatch('${b.id}')">🔦</button>
           <button class="btn btn-primary btn-sm" style="width:auto; padding:3px 7px;" onclick="finishBatch('${b.id}')">فقس</button>
           <button class="btn btn-danger" style="padding:3px 7px;" onclick="deleteBatch('${b.id}')">حذف</button>
         </div>
       </div>`;
     }).join('');
 
-    return `<div class="card">
+    const faultBtn = inc.fault
+      ? `<button class="btn btn-primary btn-sm" style="width:auto; padding:3px 8px;" onclick="resolveIncubatorFault('${inc.id}')">🔧 إصلاح</button>`
+      : `<button class="btn btn-danger" style="padding:3px 8px;" onclick="reportIncubatorFault('${inc.id}')">🚨 عطل</button>`;
+
+    return `<div class="card" style="${inc.fault ? 'border:2px solid var(--danger); background:#fef2f2;' : ''}">
       <div class="card-title">
-        <span>${inc.type === 'turner' ? '🔄' : '🐣'} ${inc.name}</span>
-        <span class="badge">${used}/${totalCap} (${pct}%)</span>
+        <span>${inc.fault ? '🚨' : (inc.type === 'turner' ? '🔄' : '🐣')} ${inc.name}</span>
+        <div><span class="badge">${used}/${totalCap} (${pct}%)</span> ${faultBtn}</div>
       </div>
+      ${inc.fault ? `<div style="color:var(--danger); font-size:0.82rem; font-weight:bold; margin-bottom:6px;">⚠️ متوقفة للصيانة: ${inc.fault.issue}</div>` : ''}
       <div class="progress-bar"><div class="progress-fill ${fillClass}" style="width:${pct}%"></div></div>
       <div class="shelf-grid">${shelvesHtml}</div>
       <div style="margin-top:8px;">${batchesHtml}</div>
@@ -58,7 +64,8 @@ function renderAddFormOptions() {
 
   incSel.innerHTML = appData.incubators.map(i => {
     const free = (i.shelvesCount * i.shelfCapacity) - getIncubatorUsedEggs(i.id);
-    return `<option value="${i.id}">${i.name} (متاح: ${free})</option>`;
+    const status = i.fault ? ' [🚨 متعطلة]' : ` (متاح: ${free})`;
+    return `<option value="${i.id}">${i.name}${status}</option>`;
   }).join('');
   if (prevInc) incSel.value = prevInc;
 
