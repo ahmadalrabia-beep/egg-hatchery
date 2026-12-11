@@ -11,7 +11,7 @@ function renderArchive() {
           <strong>💵 بيع ${gs.birdName}</strong> (${gs.qty} × ${gs.unitPrice} = ${gs.total} ريال)<br>
           <span style="font-size:0.8rem; color:var(--muted);">${gs.date} | البائع: ${gs.seller} | المشتري: ${gs.buyer}</span>
         </div>
-        <button class="btn btn-danger" onclick="deleteGeneralSale(${idx})">حذف</button>
+        <button class="btn btn-danger" onclick="deleteGeneralSale(${idx})">🔒 حذف</button>
       </div>
     `).join('');
     genSalesHtml = `<div class="card"><div class="card-title"><span>💵 سجل مبيعات المخزون السابق</span></div>${rows}</div>`;
@@ -38,9 +38,10 @@ function renderArchive() {
 }
 
 async function deleteGeneralSale(idx) {
+  if (typeof checkManagerPin === 'function' && !checkManagerPin()) return;
   if (!confirm('حذف عملية البيع هذه؟')) return;
   const rem = appData.generalSales.splice(idx, 1)[0];
-  await saveDB(`حذف بيع مخزون سابق (${rem.birdName}): ${rem.total} ريال`);
+  await saveDB(`حذف المدير بيع مخزون سابق (${rem.birdName}): ${rem.total} ريال`);
   renderAll();
 }
 
