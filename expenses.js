@@ -22,8 +22,8 @@ async function recordNewExpense() {
 
   if (confirm('تم الحفظ! هل تريد إرسال إشعار العملية لمجموعة الواتساب الآن؟')) {
     const msg = `🛒 *إشعار مشتريات / مصروفات*\n📅 التاريخ: ${getTodayStr()}\n👤 بواسطة: ${seller}\n📌 البند: ${category}\n📝 التفاصيل: ${details}\n💸 المبلغ: *${amount} ريال*`;
-    const waUrl = 'https://whatsapp.com' + encodeURIComponent(msg);
-    window.open(waUrl, '_blank');
+    const baseWa = ['https:/', 'wa.me', ''].join('/');
+    window.location.href = baseWa + '?text=' + encodeURIComponent(msg);
   }
 }
 
