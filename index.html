@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>egg-hatchery - مفقس الطيور</title>
+  <title>نظام إدارة التفقيس المشترك</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1b5e20">
   <link rel="stylesheet" href="style.css">
@@ -15,15 +15,11 @@
     <h2 style="color:var(--primary); margin-bottom:12px; text-align:center;">🐣 تسجيل دخول الشركاء</h2>
     <div class="form-group">
       <label>اسمك (سيظهر في سجل العمليات)</label>
-      <input type="text" id="loginName" class="form-control" placeholder="مثال: أبو سجاد" required>
+      <input type="text" id="loginName" class="form-control" placeholder="مثال: أحمد" required>
     </div>
     <div class="form-group">
-      <label>رمز الدخول المشترك (الافتراضي: 1234)</label>
-      <input type="password" id="loginPin" class="form-control" value="1234" required>
-    </div>
-    <div class="form-group">
-      <label>رابط Firebase للمزامنة (اختياري)</label>
-      <input type="url" id="loginFbUrl" class="form-control" placeholder="https://firebasedatabase.app">
+      <label>رمز الدخول المشترك</label>
+      <input type="password" id="loginPin" class="form-control" placeholder="أدخل رمز الفريق" required>
     </div>
     <button type="submit" class="btn btn-primary">دخول للمفقس ➔</button>
   </form>
@@ -36,14 +32,12 @@
   <div id="headerUserName" class="user-badge" onclick="handleLogout()">👤 دخول</div>
 </header>
 
-
 <div class="container">
   <div id="tab-tasks" class="tab-content active">
     <div class="card-title"><span>📋 مهام اليوم</span><div><button class="btn btn-orange btn-sm" onclick="testNotificationsAndSound()">🔔 الجرس</button> <button class="btn btn-blue btn-sm" onclick="shareDailyReportWhatsApp()">📤 واتساب</button></div></div>
     <div id="tasksList"></div>
     <div class="card" style="margin-top:15px;">
       <div class="card-title"><span>🕒 آخر حركات الشركاء</span><button class="btn btn-danger" onclick="clearActivityLogs()">مسح السجل 🗑️</button></div>
-
       <div id="recentLogsList"></div>
     </div>
   </div>
@@ -95,17 +89,20 @@
   </div>
 
   <div id="tab-settings" class="tab-content">
-    <div class="card">
-      <div class="card-title"><span>☁️ المزامنة بين الشركاء</span></div>
+    <div id="adminCloudCard" class="card" style="display:none;">
+      <div class="card-title"><span>☁️ إعدادات المدير والمزامنة</span></div>
       <div class="form-group">
-        <label>رابط Firebase Realtime Database</label>
-        <input type="url" id="setFbUrl" class="form-control" placeholder="https://firebasedatabase.app">
+        <label>رابط قاعدة البيانات (محمي)</label>
+        <input type="password" id="setFbUrl" class="form-control" readonly>
       </div>
       <div class="form-group">
         <label>رمز دخول الفريق (PIN)</label>
         <input type="text" id="setTeamPin" class="form-control">
       </div>
-      <button class="btn btn-primary" onclick="saveCloudSettings()">حفظ إعدادات المزامنة</button>
+      <button class="btn btn-primary" onclick="saveCloudSettings()">حفظ رمز الفريق</button>
+    </div>
+    <div style="text-align:left; margin-bottom:10px;">
+      <button class="btn btn-sm" style="background:#e2e8f0; color:var(--text);" onclick="unlockAdminSettings()">🔒 خيارات المدير</button>
     </div>
     <div class="card">
       <div class="card-title"><span>🏭 الفقاسات والرفوف</span><button class="btn btn-blue btn-sm" onclick="addNewIncubator()">+ إضافة</button></div>
