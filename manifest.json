@@ -1,6 +1,6 @@
 {
   "id": "/egg-hatchery/",
-  "name": "egg-hatchery - مفقس الطيور الذكي",
+  "name": "egg-hatchery",
   "short_name": "egg-hatchery",
   "description": "نظام إدارة الفقاسات والتقليب والرش والتنبيهات المشتركة",
   "start_url": "/egg-hatchery/index.html",
@@ -12,9 +12,9 @@
   "lang": "ar",
   "icons": [
     {
-      "src": "https://flaticon.com",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/egg-hatchery/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
