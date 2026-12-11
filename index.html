@@ -29,7 +29,10 @@
   <div>
     <h1>🐣 نظام إدارة التفقيس المشترك</h1>
   </div>
-  <div id="headerUserName" class="user-badge" onclick="handleLogout()">👤 دخول</div>
+  <div style="display:flex; gap:6px; align-items:center;">
+    <button id="syncBtn" class="user-badge" style="border:none; color:white;" onclick="manualSyncNow()">🔄</button>
+    <div id="headerUserName" class="user-badge" onclick="handleLogout()">👤 دخول</div>
+  </div>
 </header>
 
 <div class="container">
@@ -56,17 +59,6 @@
       </div>
       <div class="grid-2">
         <div class="form-group">
-          <label>عدد الأطباق (30 بيضة)</label>
-          <input type="number" step="0.5" id="traysInput" class="form-control" placeholder="مثال: 3.5" oninput="calculateEggsFromTrays()">
-        </div>
-        <div class="form-group">
-          <label>أو عدد البيض مباشرة</label>
-          <input type="number" id="batchEggs" class="form-control" placeholder="العدد" oninput="generateSmartSuggestion()" required>
-        </div>
-      </div>
-      <div id="smartSuggestionBox" class="suggestion-box" style="display:none;"></div>
-      <div class="grid-2">
-        <div class="form-group">
           <label>الفقاسة</label>
           <select id="batchIncubator" class="form-control" onchange="updateShelfOptions()"></select>
         </div>
@@ -75,6 +67,25 @@
           <select id="batchShelf" class="form-control"></select>
         </div>
       </div>
+      <div class="form-group">
+        <label>تعبئة سريعة حسب سعة الرف المختار:</label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-sm" style="flex:1; background:#e8f5e9; color:var(--primary);" onclick="fillShelfFraction(1)">رف كامل</button>
+          <button type="button" class="btn btn-sm" style="flex:1; background:#fff3e0; color:var(--warning);" onclick="fillShelfFraction(0.5)">نصف رف</button>
+          <button type="button" class="btn btn-sm" style="flex:1; background:#e1f5fe; color:var(--secondary);" onclick="fillShelfFraction(0.25)">ربع رف</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>أو عدد الأطباق (30 بيضة)</label>
+          <input type="number" step="0.5" id="traysInput" class="form-control" placeholder="مثال: 3.5" oninput="calculateEggsFromTrays()">
+        </div>
+        <div class="form-group">
+          <label>عدد البيض الفعلي</label>
+          <input type="number" id="batchEggs" class="form-control" placeholder="العدد" oninput="generateSmartSuggestion()" required>
+        </div>
+      </div>
+      <div id="smartSuggestionBox" class="suggestion-box" style="display:none;"></div>
       <div class="form-group">
         <label>تاريخ الإدخال</label>
         <input type="date" id="batchDate" class="form-control" required>
@@ -161,6 +172,7 @@
 <script src="vaccinations.js"></script>
 <script src="maintenance.js"></script>
 <script src="seasons_labels.js"></script>
+<script src="quick_tools.js"></script>
 <script src="sales.js"></script>
 <script src="expenses.js"></script>
 <script src="reports.js"></script>
