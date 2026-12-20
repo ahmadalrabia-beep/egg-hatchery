@@ -1,8 +1,8 @@
-const CACHE_NAME = 'egg-hatchery-v20';
+const CACHE_NAME = 'egg-hatchery-v21';
 const BASE = '/egg-hatchery/';
 const ASSETS = [
   '', 'index.html', 'style.css', 'firebase-config.js', 'manifest.json', 'icon.svg',
-  'launchericon-192x192.png', 'launchericon-512x512.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'js/core.js', 'js/data.js', 'js/ui-tasks.js', 'js/ui-incubators.js', 'js/ui-records.js', 'js/ui-settings.js', 'js/app.js'
 ].map(f => BASE + f);
 const SDK = [

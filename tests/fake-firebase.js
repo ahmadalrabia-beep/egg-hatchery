@@ -5,7 +5,7 @@
   const xhr = new XMLHttpRequest();
   xhr.open('GET', '/egg-hatchery/database.rules.json', false);
   xhr.send();
-  const RULES = JSON.parse(xhr.responseText.replace('OWNER_EMAIL', localStorage.getItem('fake_owner') || 'owner@gmail.com')).rules;
+  const RULES = JSON.parse(xhr.responseText.replace(/auth\.token\.email\.toLowerCase\(\) == '[^']*'/, "auth.token.email.toLowerCase() == '" + (localStorage.getItem('fake_owner') || 'owner@gmail.com') + "'")).rules;
   const DBKEY = 'fake_rtdb';
   const loadDB = () => JSON.parse(localStorage.getItem(DBKEY) || 'null');
   const saveDB = v => localStorage.setItem(DBKEY, JSON.stringify(v));

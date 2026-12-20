@@ -5,7 +5,7 @@
     "members": {
       ".read": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
       "$key": {
-        ".write": "(auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && (newData.exists() || $key != auth.token.email.toLowerCase().replace('.', ','))) || (auth != null && auth.token.email_verified == true && !root.child('members').exists() && $key == auth.token.email.toLowerCase().replace('.', ',') && auth.token.email.toLowerCase() == 'OWNER_EMAIL')",
+        ".write": "(auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && (newData.exists() || $key != auth.token.email.toLowerCase().replace('.', ','))) || (auth != null && auth.token.email_verified == true && !root.child('members').exists() && $key == auth.token.email.toLowerCase().replace('.', ',') && auth.token.email.toLowerCase() == 'ahmadalrabia@gmail.com')",
         ".validate": "newData.hasChildren(['email', 'name']) && newData.child('email').val().replace('.', ',') == $key",
         "email": {
           ".validate": "newData.isString() && newData.val() == newData.val().toLowerCase()"

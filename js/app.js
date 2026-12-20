@@ -73,14 +73,14 @@ function playAlertBeep(type = 'task') {
 }
 function sendSystemNotification(title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible' && document.hasFocus()) return;
-  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'launchericon-192x192.png', badge: 'launchericon-192x192.png', tag: 'egg-hatchery', renotify: true })).catch(() => {});
+  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'egg-hatchery', renotify: true })).catch(() => {});
 }
 function testNotificationsAndSound() {
   playAlertBeep('task');
   if (!('Notification' in window)) return toast('هذا المتصفح لا يدعم الإشعارات.');
   Notification.requestPermission().then(p => {
     if (p === 'granted') {
-      navigator.serviceWorker?.ready.then(reg => reg.showNotification('🔔 تجربة التنبيهات', { body: 'الصوت والإشعارات تعمل بنجاح!', icon: 'launchericon-192x192.png' }));
+      navigator.serviceWorker?.ready.then(reg => reg.showNotification('🔔 تجربة التنبيهات', { body: 'الصوت والإشعارات تعمل بنجاح!', icon: 'icons/icon-192.png' }));
       toast('✅ الإشعارات مفعّلة');
     } else toast('اسمح بالإشعارات من إعدادات المتصفح أو الجوال.', { error: true });
   });

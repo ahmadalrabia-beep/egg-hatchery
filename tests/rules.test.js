@@ -1,7 +1,7 @@
 // Tests database.rules.json against attack and normal-use scenarios.
 const fs = require('fs');
 const R = require('./rules-eval.js');
-const raw = fs.readFileSync(process.argv[2], 'utf8').replace('OWNER_EMAIL', 'owner@gmail.com');
+const raw = fs.readFileSync(process.argv[2], 'utf8').replace(/auth\.token\.email\.toLowerCase\(\) == '[^']*'/, "auth.token.email.toLowerCase() == 'owner@gmail.com'");
 const rules = JSON.parse(raw).rules;
 
 const user = (uid, email, verified = true) => ({ uid, token: { email, email_verified: verified } });
