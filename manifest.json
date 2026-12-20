@@ -1,7 +1,7 @@
 {
   "id": "/egg-hatchery/",
-  "name": "egg-hatchery",
-  "short_name": "egg-hatchery",
+  "name": "نظام إدارة التفقيس",
+  "short_name": "نظام إدارة التفقيس",
   "description": "نظام إدارة الفقاسات والتقليب والرش والتنبيهات المشتركة",
   "start_url": "/egg-hatchery/index.html",
   "scope": "/egg-hatchery/",
