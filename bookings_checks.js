@@ -1,32 +1,60 @@
+const DAILY_CHECK_ITEMS = [
+  { key: 'temp', label: '🌡️ فحص الحرارة والرطوبة' },
+  { key: 'water', label: '💧 تعبئة خزانات الماء' },
+  { key: 'power', label: '⚡ فحص المولد والكهرباء' }
+];
+
+// يعيد قائمة مرات التفقد لبند معيّن في يوم معيّن: [{ by, time, at }]
+// (البيانات القديمة كانت تحفظ اسماً واحداً فقط، فتُقرأ كمرة واحدة بلا وقت)
+function getCheckEntries(day, key) {
+  const v = ((appData.dailyChecks || {})[day] || {})[key];
+  if (!v) return [];
+  if (Array.isArray(v)) return v.filter(Boolean);
+  if (typeof v === 'object') return Object.values(v).filter(Boolean);   // احتياط لو حوّلها Firebase إلى كائن
+  return [{ by: String(v), time: '', at: 0 }];
+}
+
 function getDailyChecksHtml() {
   const today = getTodayStr();
   if (!appData.dailyChecks) appData.dailyChecks = {};
-  const todayChecks = appData.dailyChecks[today] || {};
 
-  const items = [
-    { key: 'temp', label: '🌡️ فحص الحرارة والرطوبة' },
-    { key: 'water', label: '💧 تعبئة خزانات الماء' },
-    { key: 'power', label: '⚡ فحص المولد والكهرباء' }
-  ];
-
-  const btns = items.map(it => {
-    const doneBy = todayChecks[it.key];
-    if (doneBy) {
-      return `<div style="font-size:0.82rem; padding:5px; color:var(--primary);">✅ ${it.label} <span style="color:var(--muted);">(${esc(doneBy)})</span></div>`;
-    }
-    return `<button class="btn btn-sm" style="background:#f1f5f9; border:1px solid #cbd5e1; margin:3px; font-size:0.8rem;" onclick="completeDailyCheck(${jsArg(it.key)}, ${jsArg(it.label)})">⬜ ${it.label}</button>`;
+  const rows = DAILY_CHECK_ITEMS.map(it => {
+    const entries = getCheckEntries(today, it.key);
+    const last = entries[entries.length - 1];
+    const status = entries.length
+      ? `<span style="color:var(--primary); font-weight:bold;">✅ ${entries.length} ${entries.length === 1 ? 'مرة' : 'مرات'}</span>`
+      : `<span style="color:var(--muted);">لم يُتفقد بعد اليوم</span>`;
+    const history = entries.length
+      ? `<div style="font-size:0.75rem; color:var(--muted); margin-top:2px;">${entries.map(e => `${esc(e.time || '—')} (${esc(e.by)})`).join(' • ')}</div>`
+      : '';
+    return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); flex-wrap:wrap;">
+      <div style="flex:1; min-width:160px; font-size:0.85rem;">
+        <strong>${it.label}</strong><br>${status}${history}
+      </div>
+      <button class="btn btn-sm" style="background:${last ? '#e8f5e9' : '#f1f5f9'}; border:1px solid #cbd5e1; font-size:0.8rem;" onclick="completeDailyCheck(${jsArg(it.key)}, ${jsArg(it.label)})">${last ? '➕ تفقد جديد' : '⬜ تسجيل التفقد'}</button>
+    </div>`;
   }).join('');
 
-  return `<div class="card"><div class="card-title"><span>🛡️ التفقد اليومي للمزرعة</span></div><div>${btns}</div></div>`;
+  return `<div class="card"><div class="card-title"><span>🛡️ التفقد اليومي للمزرعة</span></div><div>${rows}</div></div>`;
 }
 
 async function completeDailyCheck(key, label) {
   const today = getTodayStr();
   if (!appData.dailyChecks) appData.dailyChecks = {};
   if (!appData.dailyChecks[today]) appData.dailyChecks[today] = {};
+  const entries = getCheckEntries(today, key);
+
+  // حماية من الضغط المزدوج بالخطأ: تأكيد إذا سُجّل نفس البند قبل أقل من 10 دقائق
+  const last = entries[entries.length - 1];
+  if (last && last.at && Date.now() - last.at < 10 * 60 * 1000) {
+    if (!confirm(`سُجّل (${label}) قبل ${Math.max(1, Math.round((Date.now() - last.at) / 60000))} دقيقة بواسطة ${last.by}. هل تريد تسجيل تفقد جديد فعلاً؟`)) return;
+  }
+
   const user = getCurrentUser() ? getCurrentUser().name : 'شريك';
-  appData.dailyChecks[today][key] = user;
-  await saveDB(`أتمّ ${label}`);
+  const time = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+  entries.push({ by: user, time, at: Date.now() });
+  appData.dailyChecks[today][key] = entries;
+  await saveDB(`أتمّ ${label} (المرة ${entries.length} اليوم)`);
   renderAll();
 }
 
