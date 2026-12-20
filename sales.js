@@ -1,15 +1,19 @@
-async function recordSaleForBatch(idx) {
-  const item = appData.archive[idx];
-  if (!item) return;
+async function recordSaleForBatch(archiveId) {
+  const item = appData.archive.find(a => a.id === archiveId);
+  if (!item) return alert('لم تعد هذه الدفعة موجودة في السجل.');
 
   const prevSold = Number(item.soldCount) || 0;
-  const remaining = item.hatchedCount - prevSold;
-  if (remaining <= 0) return alert('تم بيع كامل إنتاج هذه الدفعة!');
+  const dead = Number(item.deadCount) || 0;
+  const remaining = item.hatchedCount - prevSold - dead;   // المتبقي = الفاقس - المباع - النافق
+  if (remaining <= 0) return alert('لا يوجد رصيد متبقي للبيع في هذه الدفعة!');
 
-  const qty = Number(prompt(`الفاقس: ${item.hatchedCount} | المتبقي: ${remaining}\nكم صوصاً تم بيعه؟`, remaining)) || 0;
-  if (qty <= 0 || qty > remaining) return alert('الكمية غير صحيحة!');
+  const qty = Number(prompt(`الفاقس: ${item.hatchedCount} | المباع: ${prevSold} | النافق: ${dead} | المتبقي: ${remaining}\nكم صوصاً تم بيعه؟`, remaining)) || 0;
+  if (!Number.isInteger(qty) || qty <= 0 || qty > remaining) return alert('الكمية غير صحيحة!');
 
-  const unitPrice = Number(prompt('سعر الصوص الواحد (بالريال)؟', '5')) || 0;
+  const priceStr = prompt('سعر الصوص الواحد (بالريال)؟', '5');
+  if (priceStr === null) return;
+  const unitPrice = Number(priceStr);
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) return alert('السعر غير صحيح!');
   const saleTotal = qty * unitPrice;
   const buyer = prompt('اسم المشتري (اختياري):', '') || 'عميل نقدي';
   const seller = getCurrentUser() ? getCurrentUser().name : 'غير محدد';

@@ -3,6 +3,8 @@ async function adminRecordSettlement() {
   initFinanceData();
   const partner = prompt('اكتب اسم الشريك الذي أودع المبلغ في البنك (أو استلم مستحقاته):');
   if (!partner) return;
+  // خطأ إملائي في الاسم كان يُنشئ "شريكاً" جديداً ويترك رصيد الشريك الحقيقي دون تسوية
+  if (!getAllPartnersNames().includes(partner.trim())) return alert(`لا يوجد شريك مسجل باسم (${partner.trim()}).\nالشركاء: ${getAllPartnersNames().join('، ')}`);
 
   const currentBal = getPartnerBalance(partner.trim());
   const amount = Number(prompt(`الرصيد الحالي على (${partner}): ${currentBal} ريال.\nأدخل مبلغ الإيداع في البنك بالموجب (أو ما استلمه الشريك من البنك بالسالب):`, currentBal));

@@ -13,15 +13,16 @@ async function manualSyncNow() {
   if (btn) btn.textContent = '⏳';
   await pullFromCloud();
   renderAll();
-  if (btn) btn.textContent = '🔄';
+  if (btn) btn.textContent = pendingPush ? '⚠️' : '🔄';
+  if (pendingPush) alert('ما زال الاتصال بالسحابة متعذراً. تعديلاتك محفوظة على هذا الجهاز وسترفع عند عودة الإنترنت.');
 }
 
 function getMaintenanceHistoryHtml() {
   if (!appData.maintenanceLogs || appData.maintenanceLogs.length === 0) return '';
   const rows = appData.maintenanceLogs.map(m => `
     <div style="border-bottom:1px solid var(--border); padding:6px 0; font-size:0.82rem; display:flex; justify-content:space-between;">
-      <span>🔧 <strong>${m.incName}:</strong> ${m.notes} <span style="color:var(--muted);">(${m.date})</span></span>
-      <strong style="color:var(--danger);">${m.cost} ريال</strong>
+      <span>🔧 <strong>${esc(m.incName)}:</strong> ${esc(m.notes)} <span style="color:var(--muted);">(${esc(m.date)})</span></span>
+      <strong style="color:var(--danger);">${esc(m.cost)} ريال</strong>
     </div>
   `).join('');
   return `<div class="card"><div class="card-title"><span>🛠️ سجل صيانة الفقاسات</span></div>${rows}</div>`;

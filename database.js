@@ -53,9 +53,41 @@ function logoutUser() {
   localStorage.removeItem(USER_KEY);
 }
 
+// ===== أدوات الحماية من حقن الأكواد =====
+// esc: لأي نص يُدرج داخل HTML (أسماء، ملاحظات، أرقام...)
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// jsArg: لأي قيمة تُمرَّر داخل onclick="..." (يجب أن تكون الخاصية بين علامتي تنصيص مزدوجتين)
+function jsArg(value) {
+  return esc(JSON.stringify(String(value ?? '')));
+}
+// csvCell: خلية آمنة لملف CSV (تحمي من الفواصل وعلامات التنصيص ومعادلات Excel)
+function csvCell(value) {
+  let s = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(s) && isNaN(Number(s))) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+// ===== المزامنة =====
+const PENDING_KEY = 'egg_hatchery_pending_push_v1';
+let pendingPush = localStorage.getItem(PENDING_KEY) === '1';
+
+function setPendingPush(value) {
+  pendingPush = value;
+  if (value) localStorage.setItem(PENDING_KEY, '1');
+  else localStorage.removeItem(PENDING_KEY);
+  const btn = document.getElementById('syncBtn');
+  if (btn) {
+    btn.textContent = value ? '⚠️' : '🔄';
+    btn.title = value ? 'توجد تعديلات لم تُرفع للسحابة بعد (اضغط لإعادة المحاولة)' : 'مزامنة';
+  }
+}
+
 async function initDatabase(onDataUpdated) {
   const saved = localStorage.getItem(DB_KEY);
   if (saved) appData = { ...defaultData, ...JSON.parse(saved) };
+  setPendingPush(pendingPush);
   const fbUrl = getFirebaseUrl();
   if (fbUrl) {
     await pullFromCloud();
@@ -70,6 +102,11 @@ async function initDatabase(onDataUpdated) {
 async function pullFromCloud() {
   const fbUrl = getFirebaseUrl();
   if (!fbUrl) return false;
+  // إذا كانت هناك تعديلات محلية لم تُرفع (انقطاع إنترنت)، نرفعها أولاً ولا نسمح للسحابة بمسحها
+  if (pendingPush) {
+    const ok = await pushToCloud();
+    if (!ok) return false;
+  }
   try {
     const res = await fetch(fbUrl + '/eggHatcheryData.json');
     if (!res.ok) return false;
@@ -100,14 +137,44 @@ async function pullFromCloud() {
 
 async function pushToCloud() {
   const fbUrl = getFirebaseUrl();
-  if (!fbUrl) return;
+  if (!fbUrl) return false;
   try {
-    await fetch(fbUrl + '/eggHatcheryData.json', {
+    const res = await fetch(fbUrl + '/eggHatcheryData.json', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(appData)
     });
-  } catch (e) { console.error(e); }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setPendingPush(false);
+    return true;
+  } catch (e) {
+    console.error(e);
+    setPendingPush(true);
+    return false;
+  }
+}
+
+// حذف السجلات القديمة التي لم تعد لها حاجة حتى لا تكبر قاعدة البيانات بلا حد
+function pruneOldData() {
+  const today = getTodayStr();
+  const batchIds = new Set(appData.batches.map(b => b.id));
+  const archiveIds = new Set(appData.archive.map(a => a.id));
+  const tasks = appData.completedTasks || {};
+  Object.keys(tasks).forEach(key => {
+    let m;
+    if ((m = key.match(/^spray_(.+)_(\d{4}-\d{2}-\d{2})$/))) {
+      if (!batchIds.has(m[1]) || getDaysElapsed(m[2]) > 3) delete tasks[key];
+    } else if ((m = key.match(/^(move|hatch)_(.+)$/))) {
+      if (!batchIds.has(m[2])) delete tasks[key];
+    } else if ((m = key.match(/^vac_(.+)_d\d+$/))) {
+      if (!archiveIds.has(m[1])) delete tasks[key];
+    }
+  });
+  if (appData.dailyChecks) {
+    Object.keys(appData.dailyChecks).forEach(day => {
+      if (day !== today && getDaysElapsed(day) > 30) delete appData.dailyChecks[day];
+    });
+  }
 }
 
 async function saveDB(actionMessage = null) {
@@ -117,8 +184,11 @@ async function saveDB(actionMessage = null) {
     appData.activityLogs.unshift({ id: Date.now(), user: user.name, action: actionMessage, date: getTodayStr(), time: timeStr });
     if (appData.activityLogs.length > 60) appData.activityLogs = appData.activityLogs.slice(0, 60);
   }
+  pruneOldData();
   localStorage.setItem(DB_KEY, JSON.stringify(appData));
-  await pushToCloud();
+  const ok = await pushToCloud();
+  if (!ok) alert('⚠️ تم الحفظ على هذا الجهاز فقط لتعذر الاتصال بالسحابة. سيُرفع تلقائياً عند عودة الإنترنت (الزر ⚠️ أعلى الشاشة).');
+  return ok;
 }
 
 function getTodayStr() {
@@ -132,6 +202,7 @@ function getDaysElapsed(startDateStr) {
 
 function addDaysToDate(dateStr, days) {
   const date = new Date(dateStr + 'T00:00:00');
-  date.setDate(date.getDate() + days);
-  return date.toISOString().split('T')[0];
+  date.setDate(date.getDate() + Number(days || 0));
+  // نبني التاريخ بالتوقيت المحلي؛ toISOString يحوّله لتوقيت غرينتش فيتأخر يوماً في السعودية
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }

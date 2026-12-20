@@ -20,10 +20,10 @@ function getVaccinationTasksHtml() {
         html += `
           <div class="task-item" style="border-right-color:#7b1fa2; background:#f3e5f5;">
             <div class="task-info">
-              <h4>${sch.title} - (${item.birdName})</h4>
-              <p>العدد المتبقي بالحضانة: <strong>${rem} صوص</strong> (تاريخ الفقس: ${item.endDate})</p>
+              <h4>${sch.title} - (${esc(item.birdName)})</h4>
+              <p>العدد المتبقي بالحضانة: <strong>${rem} صوص</strong> (تاريخ الفقس: ${esc(item.endDate)})</p>
             </div>
-            <button class="btn btn-sm" style="background:#7b1fa2; color:white;" onclick="completeVaccination('${taskKey}', '${sch.title} - ${item.birdName}')">تم ✅</button>
+            <button class="btn btn-sm" style="background:#7b1fa2; color:white;" onclick="completeVaccination(${jsArg(taskKey)}, ${jsArg(sch.title + ' - ' + item.birdName)})">تم ✅</button>
           </div>
         `;
       }

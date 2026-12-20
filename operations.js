@@ -18,19 +18,21 @@ async function candleBatch(batchId) {
   renderAll();
 }
 
-async function recordMortality(idx) {
-  const item = appData.archive[idx];
-  if (!item) return;
+async function recordMortality(archiveId) {
+  const item = appData.archive.find(a => a.id === archiveId);
+  if (!item) return alert('لم تعد هذه الدفعة موجودة في السجل.');
   const sold = Number(item.soldCount) || 0;
   const dead = Number(item.deadCount) || 0;
   const remaining = item.hatchedCount - sold - dead;
   if (remaining <= 0) return alert('لا يوجد رصيد متبقي في هذه الدفعة!');
 
   const qty = Number(prompt(`⚠️ تسجيل نفوق (${item.birdName}) | المتبقي الفعلي: ${remaining}\nكم صوصاً نفق؟`, '1')) || 0;
-  if (qty <= 0 || qty > remaining) return alert('الكمية غير صحيحة!');
+  if (!Number.isInteger(qty) || qty <= 0 || qty > remaining) return alert('الكمية غير صحيحة!');
 
   const reason = prompt('سبب النفوق (اختياري):', 'نفوق طبيعي') || 'نفوق';
   item.deadCount = dead + qty;
+  if (!item.mortalityHistory) item.mortalityHistory = [];
+  item.mortalityHistory.push({ date: getTodayStr(), qty, reason, by: getCurrentUser() ? getCurrentUser().name : 'غير محدد' });
 
   await saveDB(`⚠️ تسجيل نفوق ${qty} (${item.birdName}) - ${reason}`);
   renderAll();

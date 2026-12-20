@@ -9,7 +9,7 @@ function getPartnersFinanceHtml() {
     if (bal > 0) statusHtml = `<strong style="color:var(--danger);">عليه للبنك: ${bal} ريال</strong>`;
     else if (bal < 0) statusHtml = `<strong style="color:var(--primary);">له من الصندوق: ${Math.abs(bal)} ريال</strong>`;
     return `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.88rem;">
-      <span>👤 <strong>${name}</strong></span>
+      <span>👤 <strong>${esc(name)}</strong></span>
       <span>${statusHtml}</span>
     </div>`;
   }).join('');
@@ -55,6 +55,7 @@ async function adminAddOldDebt() {
   initFinanceData();
   const partner = prompt('اكتب اسم الشريك (كما هو مسجل في التطبيق):');
   if (!partner) return;
+  if (!getAllPartnersNames().includes(partner.trim()) && !confirm(`لا يوجد شريك مسجل باسم (${partner.trim()}). هل تريد المتابعة بهذا الاسم الجديد؟`)) return;
   const amount = Number(prompt(`أدخل المبلغ السابق على (${partner}) بالموجب (مثال: 500)، أو المستحق له بالسالب (مثال: -300):`, '0'));
   if (!amount) return;
   const note = prompt('ملاحظة (مثال: متبقي مبيعات العام الماضي):', 'رصيد سابق') || 'رصيد سابق';

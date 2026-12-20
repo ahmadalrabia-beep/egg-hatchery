@@ -1,50 +1,48 @@
 function exportFinanceToExcel() {
-  const defaultFrom = addDaysToDate(getTodayStr(), 1);
-  const fromDate = prompt('أدخل تاريخ بداية التقرير (مثال: بداية من الغد):', defaultFrom);
+  const fromDate = prompt('أدخل تاريخ بداية التقرير بصيغة 2026-01-31 (اتركه فارغاً لكل العمليات):', '');
   if (fromDate === null) return;
+  if (fromDate && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate.trim())) return alert('صيغة التاريخ غير صحيحة! مثال: 2026-01-31');
+  const from = fromDate.trim();
+
+  // كل خلية تمر عبر csvCell حتى لا تزيح الفواصل الأعمدة ولا تُنفَّذ نصوص كمعادلات
+  const row = cells => cells.map(csvCell).join(',') + '\n';
 
   let csv = '\uFEFF';
-  csv += 'كشف الحساب المالي والإنتاجي - مفقس egg-hatchery\n';
-  csv += `تاريخ استخراج التقرير:,${getTodayStr()},بداية الفترة من:,${fromDate || 'الكل'}\n\n`;
+  csv += row(['كشف الحساب المالي والإنتاجي - مفقس egg-hatchery']);
+  csv += row(['تاريخ استخراج التقرير:', getTodayStr(), 'بداية الفترة من:', from || 'الكل']) + '\n';
 
-  csv += 'أولاً: الملخص المجمل للبنك وعُهد الشركاء\n';
-  csv += 'البيان / اسم الشريك,الحالة المالية,المبلغ (ريال)\n';
-  csv += `رصيد الحساب البنكي الفعلي,متوفر في البنك,${getCurrentBankBalance()}\n`;
+  csv += row(['أولاً: الملخص المجمل للبنك وعُهد الشركاء']);
+  csv += row(['البيان / اسم الشريك', 'الحالة المالية', 'المبلغ (ريال)']);
+  csv += row(['رصيد الحساب البنكي الفعلي', 'متوفر في البنك', getCurrentBankBalance()]);
 
   getAllPartnersNames().forEach(name => {
     const bal = getPartnerBalance(name);
     const status = bal > 0 ? 'مطلوب منه إيداع للبنك' : (bal < 0 ? 'مستحق له من الصندوق' : 'مُصفّى');
-    csv += `${name},${status},${Math.abs(bal)}\n`;
+    csv += row([name, status, Math.abs(bal)]);
   });
 
-  csv += '\nثانياً: السجل التفصيلي للعمليات (مبيعات / مشتريات / تسويات)\n';
-  csv += 'التاريخ,نوع العملية,الصنف / البند,الكمية,المبلغ (ريال),الشريك المسؤول,ملاحظات / المشتري\n';
+  csv += '\n' + row(['ثانياً: السجل التفصيلي للعمليات (مبيعات / مشتريات / تسويات)']);
+  csv += row(['التاريخ', 'نوع العملية', 'الصنف / البند', 'الكمية', 'المبلغ (ريال)', 'الشريك المسؤول', 'ملاحظات / المشتري']);
 
-  if (appData.generalSales) {
-    appData.generalSales.filter(s => !fromDate || s.date >= fromDate).forEach(s => {
-      csv += `${s.date},بيع مخزون سابق,${s.birdName},${s.qty},${s.total},${s.seller},${s.buyer}\n`;
-    });
-  }
+  const inRange = d => !from || String(d) >= from;
+
+  (appData.generalSales || []).filter(s => inRange(s.date)).forEach(s => {
+    csv += row([s.date, 'بيع مخزون سابق', s.birdName, s.qty, s.total, s.seller, s.buyer]);
+  });
 
   appData.archive.forEach(item => {
-    if (item.salesHistory) {
-      item.salesHistory.filter(s => !fromDate || s.date >= fromDate).forEach(s => {
-        csv += `${s.date},بيع دفعة فقس,${item.birdName},${s.qty},${s.total},${s.seller},${s.buyer}\n`;
-      });
-    }
+    (item.salesHistory || []).filter(s => inRange(s.date)).forEach(s => {
+      csv += row([s.date, 'بيع دفعة فقس', item.birdName, s.qty, s.total, s.seller, s.buyer]);
+    });
   });
 
-  if (appData.expenses) {
-    appData.expenses.filter(e => !fromDate || e.date >= fromDate).forEach(e => {
-      csv += `${e.date},شراء / مصروف,${e.category},-,${e.amount},${e.buyer},${e.details}\n`;
-    });
-  }
+  (appData.expenses || []).filter(e => inRange(e.date)).forEach(e => {
+    csv += row([e.date, 'شراء / مصروف', e.category, '-', e.amount, e.buyer, e.details]);
+  });
 
-  if (appData.settlements) {
-    appData.settlements.filter(st => !fromDate || st.date >= fromDate).forEach(st => {
-      csv += `${st.date},تسوية / إيداع بنكي,إيداع في الحساب,-, ${st.amount},${st.partner},اعتماد: ${st.approvedBy}\n`;
-    });
-  }
+  (appData.settlements || []).filter(st => inRange(st.date)).forEach(st => {
+    csv += row([st.date, 'تسوية / إيداع بنكي', 'إيداع في الحساب', '-', st.amount, st.partner, 'اعتماد: ' + st.approvedBy]);
+  });
 
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
@@ -52,4 +50,3 @@ function exportFinanceToExcel() {
   link.download = `تقرير_المفقس_${getTodayStr()}.csv`;
   link.click();
 }
-

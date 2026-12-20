@@ -27,10 +27,12 @@ async function recordNewExpense() {
   }
 }
 
-async function deleteExpense(idx) {
+async function deleteExpense(expenseId) {
   if (typeof checkManagerPin === 'function' && !checkManagerPin()) return;
-  if (!confirm('هل أنت متأكد من حذف هذه العملية؟')) return;
-  const removed = appData.expenses.splice(idx, 1)[0];
+  const removed = (appData.expenses || []).find(e => e.id === expenseId);
+  if (!removed) return alert('لم تعد هذه العملية موجودة (ربما حذفها شريك آخر).');
+  if (!confirm(`حذف مصروف (${removed.category}) بمبلغ ${removed.amount} ريال؟`)) return;
+  appData.expenses = appData.expenses.filter(e => e.id !== expenseId);
   await saveDB(`حذف المدير مصروف (${removed.category}): ${removed.amount} ريال`);
   renderAll();
 }
@@ -42,13 +44,13 @@ function getExpensesTotal() {
 
 function getExpensesListHtml() {
   if (!appData.expenses || appData.expenses.length === 0) return '';
-  const items = appData.expenses.map((exp, idx) => `
+  const items = appData.expenses.map(exp => `
     <div style="border-bottom:1px solid var(--border); padding:8px 0; display:flex; justify-content:space-between; align-items:center;">
       <div>
-        <strong>🛒 ${exp.category}</strong> (${exp.amount} ريال)<br>
-        <span style="font-size:0.8rem; color:var(--muted);">${exp.details} | ${exp.date} (${exp.buyer})</span>
+        <strong>🛒 ${esc(exp.category)}</strong> (${esc(exp.amount)} ريال)<br>
+        <span style="font-size:0.8rem; color:var(--muted);">${esc(exp.details)} | ${esc(exp.date)} (${esc(exp.buyer)})</span>
       </div>
-      <button class="btn btn-danger" onclick="deleteExpense(${idx})">🔒 حذف</button>
+      <button class="btn btn-danger" onclick="deleteExpense(${jsArg(exp.id)})">🔒 حذف</button>
     </div>
   `).join('');
 

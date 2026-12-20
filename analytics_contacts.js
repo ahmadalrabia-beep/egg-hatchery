@@ -22,7 +22,7 @@ function getBirdPerformanceHtml() {
     const s = stats[name];
     const rate = s.eggs > 0 ? Math.round((s.hatched / s.eggs) * 100) + '%' : '-';
     return `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.84rem;">
-      <span>🦆 <strong>${name}</strong> (نسبة الفقس: ${rate})</span>
+      <span>🦆 <strong>${esc(name)}</strong> (نسبة الفقس: ${rate})</span>
       <span style="color:var(--primary); font-weight:bold;">${s.rev} ريال</span>
     </div>`;
   }).join('');
@@ -38,28 +38,33 @@ async function addContactItem() {
   if (!phone) return;
 
   if (!appData.contacts) appData.contacts = [];
-  appData.contacts.unshift({ id: 'cnt_' + Date.now(), name: name.trim(), role: role.trim(), phone: phone.trim().replace(/\s+/g, '') });
+  const cleanPhone = phone.replace(/[^\d]/g, '');   // أرقام فقط
+  if (cleanPhone.length < 8) return alert('رقم الجوال غير صحيح!');
+  appData.contacts.unshift({ id: 'cnt_' + Date.now(), name: name.trim(), role: role.trim(), phone: cleanPhone });
   await saveDB(`أضاف جهة اتصال: ${name} (${role})`);
   renderAll();
 }
 
-async function deleteContactItem(idx) {
-  if (!confirm('حذف جهة الاتصال هذه؟')) return;
-  appData.contacts.splice(idx, 1);
-  await saveDB('حذف جهة اتصال من الدليل');
+async function deleteContactItem(contactId) {
+  const c = (appData.contacts || []).find(x => x.id === contactId);
+  if (!c) return;
+  if (!confirm(`حذف (${c.name}) من الدليل؟`)) return;
+  appData.contacts = appData.contacts.filter(x => x.id !== contactId);
+  await saveDB(`حذف جهة اتصال من الدليل: ${c.name}`);
   renderAll();
 }
 
 function getContactsListHtml() {
   if (!appData.contacts || appData.contacts.length === 0) return '<p style="font-size:0.82rem; color:var(--muted);">لا توجد أرقام مسجلة بعد.</p>';
-  return appData.contacts.map((c, idx) => {
+  return appData.contacts.map(c => {
     const baseWa = ['https:/', 'wa.me', ''].join('/');
+    const phone = String(c.phone || '').replace(/[^\d+]/g, '');   // يمنع حقن روابط خبيثة في href
     return `<div style="border-bottom:1px solid var(--border); padding:8px 0; display:flex; justify-content:space-between; align-items:center;">
-      <div><strong>${c.name}</strong> <span class="badge">${c.role}</span><br><span style="font-size:0.8rem; color:var(--muted);">${c.phone}</span></div>
+      <div><strong>${esc(c.name)}</strong> <span class="badge">${esc(c.role)}</span><br><span style="font-size:0.8rem; color:var(--muted);">${esc(phone)}</span></div>
       <div style="display:flex; gap:4px;">
-        <a href="tel:${c.phone}" class="btn btn-primary btn-sm" style="width:auto; text-decoration:none;">📞</a>
-        <a href="${baseWa}${c.phone}" target="_blank" class="btn btn-blue btn-sm" style="text-decoration:none;">💬</a>
-        <button class="btn btn-danger" onclick="deleteContactItem(${idx})">حذف</button>
+        <a href="tel:${phone}" class="btn btn-primary btn-sm" style="width:auto; text-decoration:none;">📞</a>
+        <a href="${baseWa}${phone.replace('+', '')}" target="_blank" rel="noopener" class="btn btn-blue btn-sm" style="text-decoration:none;">💬</a>
+        <button class="btn btn-danger" onclick="deleteContactItem(${jsArg(c.id)})">حذف</button>
       </div>
     </div>`;
   }).join('');

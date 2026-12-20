@@ -56,8 +56,12 @@ function triggerRestoreBackup() {
     reader.onload = async ev => {
       try {
         const parsed = JSON.parse(ev.target.result);
-        if (!parsed.incubators || !parsed.birds) return alert('ملف النسخة الاحتياطية غير صالح!');
-        appData = parsed;
+        if (!parsed || !Array.isArray(parsed.incubators) || !Array.isArray(parsed.birds)) return alert('ملف النسخة الاحتياطية غير صالح!');
+        if (!confirm('⚠️ ستستبدل هذه النسخة كل البيانات الحالية عند جميع الشركاء. هل أنت متأكد؟\n(يُنصح بأخذ نسخة احتياطية من الوضع الحالي أولاً)')) return;
+        // دمج مع القيم الافتراضية حتى لا يتعطل البرنامج إذا كانت النسخة قديمة وتنقصها حقول
+        appData = { ...JSON.parse(JSON.stringify(defaultData)), ...parsed };
+        ['users', 'batches', 'archive', 'expenses', 'activityLogs'].forEach(k => { if (!Array.isArray(appData[k])) appData[k] = []; });
+        if (!appData.completedTasks || typeof appData.completedTasks !== 'object') appData.completedTasks = {};
         await saveDB('استعاد المدير نسخة احتياطية كاملة');
         alert('تمت استعادة جميع البيانات بنجاح!');
         renderAll();

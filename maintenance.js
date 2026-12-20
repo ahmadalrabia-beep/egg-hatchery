@@ -50,9 +50,9 @@ function getActiveFaultsHtml() {
   if (faulty.length === 0) return '';
   return faulty.map(inc => `
     <div class="card" style="border-right:5px solid var(--danger); background:#fef2f2;">
-      <div class="card-title" style="color:var(--danger);"><span>🚨 عطل نشط: ${inc.name}</span></div>
-      <p style="font-size:0.85rem; margin-bottom:8px;"><strong>العطل:</strong> ${inc.fault.issue} | المُبلّغ: ${inc.fault.reporter} (${inc.fault.date})</p>
-      <button class="btn btn-primary btn-sm" style="width:auto;" onclick="resolveIncubatorFault('${inc.id}')">🔧 تسجيل الإصلاح وإعادة التشغيل</button>
+      <div class="card-title" style="color:var(--danger);"><span>🚨 عطل نشط: ${esc(inc.name)}</span></div>
+      <p style="font-size:0.85rem; margin-bottom:8px;"><strong>العطل:</strong> ${esc(inc.fault.issue)} | المُبلّغ: ${esc(inc.fault.reporter)} (${esc(inc.fault.date)})</p>
+      <button class="btn btn-primary btn-sm" style="width:auto;" onclick="resolveIncubatorFault(${jsArg(inc.id)})">🔧 تسجيل الإصلاح وإعادة التشغيل</button>
     </div>
   `).join('');
 }
