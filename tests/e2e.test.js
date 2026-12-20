@@ -1,0 +1,212 @@
+// End-to-end test in real Chrome: owner + partner + outsider, realtime sync, rules enforcement.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const fs = require('fs');
+const path = require('path');
+const BASE = 'http://127.0.0.1:8765/egg-hatchery/';
+const SHOTS = path.join(__dirname, 'shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+
+const fakeSdk = fs.readFileSync(path.join(__dirname, 'rules-eval.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
+const testConfig = `const FIREBASE_CONFIG = { apiKey: 'test', authDomain: 'x', databaseURL: 'x', projectId: 'x', appId: 'x', messagingSenderId: '1' };`;
+const USERS = {
+  owner: { uid: 'u_owner', email: 'owner@gmail.com', displayName: 'أحمد', photoURL: '' },
+  partner: { uid: 'u_partner', email: 'ali@gmail.com', displayName: '<img src=x onerror="window.__xss=1">علي', photoURL: '' },
+  outsider: { uid: 'u_out', email: 'stranger@gmail.com', displayName: 'غريب', photoURL: '' }
+};
+
+let fails = 0, n = 0;
+const ok = (c, name) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + name); if (!c) fails++; };
+const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+  await ctx.route('https://www.gstatic.com/**', r => r.fulfill({ contentType: 'application/javascript', body: r.request().url().includes('app-compat') ? fakeSdk : '' }));
+  await ctx.route('**/firebase-config.js', r => r.fulfill({ contentType: 'application/javascript', body: testConfig }));
+  await ctx.addInitScript(() => { localStorage.setItem('fake_owner', 'owner@gmail.com'); });
+  const errors = [];
+
+  async function openAs(who) {
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(`[${who}] ${e.message}`));
+    page.on('console', m => { if (m.type() === 'error' && !/PERMISSION_DENIED|permission_denied/.test(m.text())) errors.push(`[${who}] console: ${m.text()}`); });
+    page.on('dialog', d => { errors.push(`[${who}] native dialog: ${d.message()}`); d.dismiss(); });
+    await page.addInitScript(u => { sessionStorage.setItem('fake_next_user', JSON.stringify(u)); }, USERS[who]);
+    await page.goto(BASE + 'index.html');
+    return page;
+  }
+  const submitModal = async page => { await page.click('#modalSubmit'); await page.waitForTimeout(150); };
+  const noWhatsApp = async page => { if (await page.locator('#cfNo').count()) await page.click('#cfNo'); await page.waitForTimeout(100); };
+  const text = (page, sel) => page.locator(sel).innerText();
+
+  // ===== Owner: first sign-in creates the database =====
+  const A = await openAs('owner');
+  await A.waitForSelector('#screen-login', { state: 'visible' });
+  await A.screenshot({ path: SHOTS + '/01-login.png' });
+  await A.click('.btn-google');
+  await A.waitForSelector('#screen-app', { state: 'visible', timeout: 8000 });
+  await A.waitForTimeout(500);
+  ok((await text(A, '#seasonLabel')).includes('موسم'), 'owner signs in; first season created');
+  ok((await A.locator('#batchBird option').count()) === 5, 'default birds created');
+  await A.screenshot({ path: SHOTS + '/02-tasks-empty.png' });
+
+  // ===== Add a batch 18 days ago (move task due) =====
+  await A.click('#nav-add');
+  await A.fill('#batchEggs', '100');
+  await A.fill('#batchDate', daysAgo(18));
+  await A.locator('#batchEggs').dispatchEvent('input');
+  ok(await A.locator('#smartSuggestionBox').isVisible(), 'placement suggestion shown');
+  await A.click('#tab-add button[type=submit]');
+  await A.waitForTimeout(300);
+  ok((await text(A, '#tasksList')).includes('نقل لحاضنة الفقس'), 'move task appears for 18-day chicken batch');
+
+  // ===== Daily check twice (second needs confirmation) =====
+  await A.locator('.check-row', { hasText: 'تعبئة خزانات الماء' }).locator('button').click();
+  await A.waitForTimeout(200);
+  await A.locator('.check-row', { hasText: 'تعبئة خزانات الماء' }).locator('button').click();
+  await A.waitForSelector('#cfOk');
+  await A.click('#cfOk');
+  await A.waitForTimeout(200);
+  ok((await A.locator('.check-row', { hasText: 'تعبئة خزانات الماء' }).innerText()).includes('2 مرات'), 'daily check logged twice in one day');
+
+  // ===== Move to hatcher via form =====
+  await A.locator('.task-item.move button').click();
+  await A.waitForSelector('#modalForm');
+  await A.screenshot({ path: SHOTS + '/03-move-form.png' });
+  await submitModal(A);
+  ok(!(await text(A, '#tasksList')).includes('نقل لحاضنة الفقس'), 'batch moved; move task cleared');
+
+  // ===== Add partner =====
+  await A.click('#nav-settings');
+  await A.click('text=+ إضافة شريك');
+  await A.fill('#mf_email', 'Ali@Gmail.com');
+  await A.fill('#mf_name', 'علي');
+  await submitModal(A);
+  ok((await text(A, '#settingsContent')).includes('ali@gmail.com'), 'partner added to members');
+
+  // ===== Expense by owner =====
+  await A.click('#nav-archive');
+  await A.click('text=🛒 شراء');
+  await A.fill('#mf_category', 'علف');
+  await A.fill('#mf_amount', '100');
+  await submitModal(A);
+  await noWhatsApp(A);
+  ok((await text(A, '#archiveList')).includes('له من الصندوق: 100'), 'owner expense shows as owed to owner');
+
+  // ===== Outsider is refused =====
+  const C = await openAs('outsider');
+  await C.click('.btn-google');
+  await C.waitForSelector('#screen-denied', { state: 'visible', timeout: 8000 });
+  ok((await text(C, '#deniedEmail')) === 'stranger@gmail.com', 'outsider sees "not a partner" screen');
+  const leak = await C.evaluate(() => firebase.database().ref('sales').once('value').then(() => 'read', e => e.code));
+  ok(leak === 'PERMISSION_DENIED', 'outsider cannot read data even from the console');
+  await C.screenshot({ path: SHOTS + '/04-denied.png' });
+
+  // ===== Partner signs in; realtime sale reaches owner =====
+  const B = await openAs('partner');
+  await B.click('.btn-google');
+  await B.waitForSelector('#screen-app', { state: 'visible', timeout: 8000 });
+  await B.waitForTimeout(400);
+  ok(true, 'partner signs in after being added');
+  await A.evaluate(() => { window.__beeps = 0; playAlertBeep = () => { window.__beeps++; }; });
+  await B.bringToFront();
+  await B.click('#nav-archive');
+  await B.click('text=💵 بيع');
+  await B.fill('#mf_bird', 'بط');
+  await B.fill('#mf_qty', '10');
+  await B.fill('#mf_price', '5');
+  await submitModal(B);
+  await noWhatsApp(B);
+  await A.waitForTimeout(400);
+  ok((await text(A, '#archiveList')).includes('عليه للبنك: 50'), 'owner sees partner sale instantly (no reload)');
+  ok((await text(A, '#recentLogsList')).includes('بيع'), 'owner sees partner action in activity log');
+  ok((await A.evaluate(() => window.__beeps)) >= 1, 'owner is alerted while the app is in the background');
+  ok(!(await A.evaluate(() => window.__xss)) && !(await B.evaluate(() => window.__xss)), 'malicious name is not executed');
+
+  // ===== Tampering from partner console =====
+  const t1 = await B.evaluate(() => firebase.database().ref('sales/hack').set({ birdName: 'x', qty: 1, unitPrice: 1, total: 99999, seasonId: S.meta.seasonId, date: '2026-01-01', by: 'u_owner', byName: 'أحمد', at: firebase.database.ServerValue.TIMESTAMP }).then(() => 'ok', e => e.code));
+  ok(t1 === 'PERMISSION_DENIED', 'partner cannot record a sale in owner name');
+  const t2 = await B.evaluate(() => firebase.database().ref('logs').remove().then(() => 'ok', e => e.code));
+  ok(t2 === 'PERMISSION_DENIED', 'partner cannot wipe the activity log');
+  const t3 = await B.evaluate(() => { const id = Object.keys(S.expenses)[0]; return firebase.database().ref('expenses/' + id + '/amount').set(1).then(() => 'ok', e => e.code); });
+  ok(t3 === 'PERMISSION_DENIED', 'partner cannot change owner expense amount');
+
+  // ===== Owner voids the partner sale =====
+  await A.locator('.money-row', { hasText: 'بط' }).locator('text=إلغاء').first().click();
+  await A.fill('#mf_reason', 'تجربة');
+  await submitModal(A);
+  await B.waitForTimeout(300);
+  ok(!(await text(B, '#archiveList')).includes('عليه للبنك: 50'), 'voided sale removed from balances on partner screen');
+
+  // ===== Hatch a 21-day batch, then over-sell is blocked =====
+  await A.click('#nav-add');
+  await A.fill('#batchEggs', '60');
+  await A.fill('#batchDate', daysAgo(21));
+  await A.click('#tab-add button[type=submit]');
+  await A.waitForTimeout(300);
+  await A.locator('.task-item.hatch button').first().click();
+  await A.fill('#mf_hatched', '45');
+  await submitModal(A);
+  await A.click('#nav-archive');
+  ok((await text(A, '#archiveList')).includes('فقس 75%'), 'hatch rate computed from set eggs');
+  await A.locator('.card', { hasText: 'المتبقي: 45' }).locator('text=⚠️ نفوق').click();
+  await A.fill('#mf_qty', '5');
+  await submitModal(A);
+  await A.locator('.card', { hasText: 'المتبقي: 40' }).locator('text=💰 بيع').click();
+  await A.fill('#mf_qty', '41');
+  await A.fill('#mf_price', '3');
+  await A.click('#modalSubmit');
+  await A.waitForTimeout(150);
+  ok((await text(A, '#modalError')).includes('40'), 'cannot sell more chicks than remain after mortality');
+  await A.click('.modal-x');
+  await A.screenshot({ path: SHOTS + '/05-records.png', fullPage: true });
+
+  // ===== Daily backup exists =====
+  await A.waitForTimeout(4500);
+  const hasBackup = await A.evaluate(() => firebase.database().ref('backups').once('value').then(s => Object.keys(s.val() || {}).length));
+  ok(hasBackup === 1, 'automatic daily backup was taken');
+
+  // ===== Season close carries balances and stock =====
+  await A.click('#nav-settings');
+  await A.click('text=إغلاق الموسم وبدء موسم جديد');
+  await A.fill('#mf_newName', 'موسم الاختبار');
+  await A.fill('#mf_confirm', 'إغلاق');
+  await submitModal(A);
+  await A.waitForTimeout(400);
+  ok((await text(A, '#seasonLabel')) === 'موسم الاختبار', 'new season started');
+  await A.click('#nav-archive');
+  const rec = await text(A, '#archiveList');
+  ok(rec.includes('له من الصندوق: 100') && rec.includes('مرحّل من'), 'balances and unsold chicks carried to new season');
+
+  // ===== Removing partner revokes access live =====
+  await A.click('#nav-settings');
+  await A.locator('.money-row', { hasText: 'ali@gmail.com' }).locator('text=إزالة').click();
+  await A.click('#cfOk');
+  await B.waitForTimeout(500);
+  ok(await B.locator('#screen-denied').isVisible(), 'removed partner is locked out immediately');
+
+  // ===== Restore a backup =====
+  await A.evaluate(() => firebase.database().ref('birds').remove().then(() => 'ok', e => e.code + ' ' + e.message));
+  await A.waitForTimeout(300);
+  ok((await A.locator('#batchBird option').count()) === 0, '(simulated accident: birds deleted)');
+  await A.click('text=📂 النسخ التلقائية والاستعادة');
+  await A.waitForSelector('text=استعادة');
+  await A.locator('#modal button', { hasText: 'استعادة' }).first().click();
+  await A.waitForSelector('#cfOk');
+  await A.click('#cfOk');
+  await A.waitForTimeout(400);
+  ok((await A.locator('#batchBird option').count()) === 5, 'birds restored from automatic backup');
+
+  await A.click('#nav-tasks');
+  await A.screenshot({ path: SHOTS + '/06-tasks.png', fullPage: true });
+  await A.click('#nav-incubators');
+  await A.screenshot({ path: SHOTS + '/07-incubators.png', fullPage: true });
+
+  const denied = await A.evaluate(() => window.__fakeLog);
+  console.log('\nRule denials seen by owner page:', denied.length ? denied : 'none');
+  ok(errors.length === 0, 'no JavaScript errors or native alert/prompt dialogs' + (errors.length ? ':\n  ' + errors.join('\n  ') : ''));
+
+  await browser.close();
+  console.log(fails ? `\n${fails}/${n} FAILED` : `\nALL ${n} PASSED`);
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('CRASH', e); process.exit(2); });

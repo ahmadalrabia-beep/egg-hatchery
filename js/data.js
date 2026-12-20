@@ -1,0 +1,344 @@
+/* ============================================================
+   data.js — Firebase: الدخول بحساب Google، الأعضاء، التحديث الفوري،
+   الكتابة، سجل الحركات الدائم، النسخ الاحتياطي اليومي، والحسابات
+   ============================================================ */
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth();
+const db = firebase.database();
+const TS = firebase.database.ServerValue.TIMESTAMP;
+
+// الحالة الكاملة للبرنامج (تُملأ من Firebase لحظياً)
+const S = {
+  me: null,            // { uid, email, key, name, photo }
+  connected: false,
+  ready: false,
+  members: {}, profiles: {}, meta: null,
+  birds: {}, incubators: {}, batches: {}, lots: {},
+  sales: {}, expenses: {}, settlements: {}, adjustments: {}, mortality: {},
+  bookings: {}, contacts: {}, maintenance: {}, seasons: {},
+  dailyChecks: {}, logs: []
+};
+
+const DEFAULT_BIRDS = [
+  { name: 'دجاج', totalDays: 21, moveDay: 18, sprayStartDay: 0 },
+  { name: 'سمان', totalDays: 17, moveDay: 14, sprayStartDay: 0 },
+  { name: 'بط بكيني / شرشيري', totalDays: 28, moveDay: 25, sprayStartDay: 19 },
+  { name: 'بط مصري / مسكوفي', totalDays: 35, moveDay: 32, sprayStartDay: 10 },
+  { name: 'رومي', totalDays: 28, moveDay: 25, sprayStartDay: 20 }
+];
+const DEFAULT_INCUBATORS = [
+  { name: 'فقاسة تقليب 1', type: 'turner', shelvesCount: 10, shelfCapacity: 100 },
+  { name: 'فقاسة الفقس (الحاضنة)', type: 'hatcher', shelvesCount: 15, shelfCapacity: 100 }
+];
+
+// مفتاح العضو = البريد بحروف صغيرة مع استبدال النقاط بفواصل (Firebase لا يقبل النقطة في المفاتيح)
+const emailKey = email => String(email || '').trim().toLowerCase().replace(/\./g, ',');
+const newId = path => db.ref(path).push().key;
+// كل سجل يحمل مفتاحه في الحقل id حتى يمكن تمريره مباشرة
+const withIds = obj => { const r = {}; Object.entries(obj || {}).forEach(([k, v]) => { r[k] = v && typeof v === 'object' ? { ...v, id: k } : v; }); return r; };
+const vals = obj => Object.entries(obj || {}).map(([id, v]) => ({ ...v, id }));
+const live = obj => vals(obj).filter(x => !x.voided);   // السجلات غير الملغاة
+
+// ---------- إعادة الرسم (مجمّعة) ----------
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  // setTimeout بدل requestAnimationFrame: الأخير يتوقف والبرنامج في الخلفية فتتأخر التنبيهات
+  setTimeout(() => {
+    renderQueued = false;
+    if (typeof renderAll === 'function' && S.ready) renderAll();
+    saveCache();
+  }, 30);
+}
+
+// ---------- ذاكرة محلية لفتح البرنامج بلا إنترنت ----------
+const CACHE_KEYS = ['members', 'profiles', 'meta', 'birds', 'incubators', 'batches', 'lots', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality', 'bookings', 'contacts', 'maintenance', 'seasons', 'dailyChecks', 'logs'];
+function saveCache() {
+  if (!S.me || !S.ready) return;
+  try {
+    const o = {}; CACHE_KEYS.forEach(k => { o[k] = S[k]; });
+    localStorage.setItem('eh_cache_' + S.me.uid, JSON.stringify(o));
+  } catch (e) { /* المساحة ممتلئة: نتجاهل */ }
+}
+function loadCache(uid) {
+  try {
+    const o = JSON.parse(localStorage.getItem('eh_cache_' + uid) || 'null');
+    if (!o) return false;
+    CACHE_KEYS.forEach(k => { if (o[k] !== undefined) S[k] = o[k]; });
+    return true;
+  } catch (e) { return false; }
+}
+
+// ---------- الدخول بحساب Google ----------
+async function signInWithGoogle() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await auth.signInWithPopup(provider);
+  } catch (e) {
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) {
+      await auth.signInWithRedirect(provider);
+    } else if (e.code !== 'auth/popup-closed-by-user') {
+      showLoginError(authErrorText(e));
+    }
+  }
+}
+function authErrorText(e) {
+  if (e.code === 'auth/unauthorized-domain') return 'هذا الموقع غير مضاف في "Authorized domains" في إعدادات Firebase Authentication.';
+  if (e.code === 'auth/network-request-failed') return 'تعذر الاتصال بالإنترنت.';
+  return 'تعذر تسجيل الدخول: ' + (e.message || e.code);
+}
+async function signOutUser() {
+  if (!(await confirmDialog('هل تريد تسجيل الخروج من هذا الجهاز؟', { okLabel: 'خروج' }))) return;
+  if (S.me) localStorage.removeItem('eh_cache_' + S.me.uid);
+  detachAll();
+  await auth.signOut();
+  location.reload();
+}
+
+// ---------- الاشتراكات اللحظية ----------
+let subs = [];
+function listen(ref, key, transform) {
+  const cb = snap => { S[key] = transform ? transform(snap) : withIds(snap.val()); markLoaded(key); scheduleRender(); };
+  const err = e => { console.error(key, e); if (e.code === 'PERMISSION_DENIED') handleLostAccess(); };
+  ref.on('value', cb, err);
+  subs.push(() => ref.off('value', cb));
+}
+function detachAll() { subs.forEach(f => f()); subs = []; seasonSubs.forEach(f => f()); seasonSubs = []; }
+
+const BASE_KEYS = ['members', 'profiles', 'meta', 'birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance', 'seasons', 'dailyChecks', 'logs'];
+const SEASON_KEYS = ['lots', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality'];
+const loaded = new Set();
+let liveReady = false;   // وصلت البيانات من الخادم (وليس من الذاكرة المحلية فقط)
+function markLoaded(key) {
+  loaded.add(key);
+  if (!liveReady && BASE_KEYS.every(k => loaded.has(k)) && S.meta && SEASON_KEYS.every(k => loaded.has(k))) {
+    liveReady = true;
+    S.ready = true;
+    onDataReady();
+  }
+}
+
+let seasonSubs = [], subscribedSeason = null, subscribedDay = null;
+function subscribeSeason(seasonId) {
+  if (seasonId === subscribedSeason) return;
+  seasonSubs.forEach(f => f()); seasonSubs = [];
+  subscribedSeason = seasonId;
+  SEASON_KEYS.forEach(k => {
+    const ref = db.ref(k).orderByChild('seasonId').equalTo(seasonId);
+    const cb = snap => { S[k] = withIds(snap.val()); markLoaded(k); scheduleRender(); };
+    ref.on('value', cb, e => console.error(k, e));
+    seasonSubs.push(() => ref.off('value', cb));
+  });
+}
+function subscribeToday() {
+  const today = getTodayStr();
+  if (today === subscribedDay) return;
+  subscribedDay = today;
+  const ref = db.ref('dailyChecks/' + today);
+  const cb = snap => { S.dailyChecks = snap.val() || {}; markLoaded('dailyChecks'); scheduleRender(); };
+  ref.on('value', cb);
+  subs.push(() => ref.off('value', cb));
+}
+
+function startListeners() {
+  ['members', 'profiles', 'birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance', 'seasons'].forEach(k => listen(db.ref(k), k));
+  listen(db.ref('logs').limitToLast(40), 'logs', snap => {
+    const arr = []; snap.forEach(c => { arr.push({ ...c.val(), id: c.key }); });
+    return arr.reverse();
+  });
+  subscribeToday();
+  setInterval(subscribeToday, 60 * 1000);   // يتبدل التفقد اليومي تلقائياً بعد منتصف الليل
+
+  const metaRef = db.ref('meta');
+  const metaCb = async snap => {
+    S.meta = snap.val();
+    if (!S.meta) { await initializeDatabase(); return; }
+    markLoaded('meta');
+    subscribeSeason(S.meta.seasonId);
+    scheduleRender();
+  };
+  metaRef.on('value', metaCb, e => console.error('meta', e));
+  subs.push(() => metaRef.off('value', metaCb));
+
+  const conRef = db.ref('.info/connected');
+  const conCb = snap => { S.connected = !!snap.val(); updateConnectionBadge(); };
+  conRef.on('value', conCb);
+  subs.push(() => conRef.off('value', conCb));
+}
+
+// أول تشغيل على قاعدة فارغة: إنشاء الموسم الأول والقيم الافتراضية (مرة واحدة فقط)
+async function initializeDatabase() {
+  const seasonId = newId('seasons');
+  const res = await db.ref('meta').transaction(cur => cur || {
+    seasonId, seasonName: `موسم ${new Date().getFullYear()}`, seasonStart: getTodayStr(),
+    bankOpeningBalance: 0, createdAt: Date.now(), createdBy: auth.currentUser.uid
+  });
+  if (res.committed && res.snapshot.val().seasonId === seasonId) {
+    const updates = {};
+    DEFAULT_BIRDS.forEach(b => { updates['birds/' + newId('birds')] = b; });
+    DEFAULT_INCUBATORS.forEach(i => { updates['incubators/' + newId('incubators')] = i; });
+    await db.ref().update(updates);
+    logAction('أنشأ قاعدة البيانات وبدأ ' + res.snapshot.val().seasonName);
+  }
+}
+
+function handleLostAccess() {
+  if (!S.me) return;
+  showScreen('denied');
+}
+
+// ---------- مراقبة حالة الدخول ----------
+function startAuth() {
+  auth.getRedirectResult().catch(e => showLoginError(authErrorText(e)));
+  auth.onAuthStateChanged(async user => {
+    if (!user) { S.me = null; showScreen('login'); return; }
+    const key = emailKey(user.email);
+    S.me = { uid: user.uid, email: user.email, key, name: user.displayName || user.email, photo: user.photoURL || '' };
+
+    // فتح سريع من الذاكرة المحلية (يعمل بلا إنترنت)
+    if (loadCache(user.uid) && S.meta) { S.ready = true; showScreen('app'); renderAll(); }
+    else showScreen('loading');
+
+    // التحقق من العضوية من الخادم (غير العضو لا يستطيع القراءة أصلاً فيُرفض الطلب)
+    let isMember = false, offline = false;
+    try {
+      // بلا إنترنت قد ينتظر الطلب طويلاً، فنعتبره "بلا اتصال" بعد 8 ثوانٍ
+      const snap = await Promise.race([
+        db.ref('members/' + key).once('value'),
+        new Promise((_, rej) => setTimeout(() => rej({ code: 'TIMEOUT' }), 8000))
+      ]);
+      isMember = snap.exists();
+    } catch (e) {
+      if (e.code !== 'PERMISSION_DENIED') offline = true;
+    }
+    if (!isMember && !offline) {
+      // أول دخول على الإطلاق: صاحب البرنامج يُنشئ قائمة الأعضاء (القواعد تسمح بذلك لبريده فقط وحين تكون القائمة فارغة)
+      try {
+        await db.ref('members/' + key).set({ email: user.email.toLowerCase(), name: S.me.name, addedAt: TS, addedBy: user.uid, uid: user.uid });
+        isMember = true;
+        logAction('أنشأ قائمة الشركاء وأضاف نفسه كأول عضو');
+      } catch (e) { /* ليس صاحب البرنامج وليس عضواً */ }
+    }
+    if (offline && S.ready) isMember = true;   // بلا إنترنت: نكمل بالذاكرة المحلية حتى يعود الاتصال
+    if (!isMember) { showScreen(offline ? 'offline' : 'denied'); return; }
+
+    // تسجيل المعرّف والاسم في ملف العضو والملف الشخصي
+    // (بدون انتظار، حتى لا يتوقف الفتح إذا كان الاتصال ضعيفاً)
+    db.ref('members/' + key).once('value').then(snap => {
+      const m = snap.val() || {};
+      if (m.uid !== user.uid) db.ref('members/' + key + '/uid').set(user.uid).catch(console.error);
+      return db.ref('profiles/' + user.uid).once('value').then(p => {
+        const prof = p.val() || {};
+        return db.ref('profiles/' + user.uid).update({ email: user.email.toLowerCase(), photo: S.me.photo, lastSeen: TS, ...(prof.name ? {} : { name: m.name || S.me.name }) });
+      });
+    }).catch(console.error);
+
+    showScreen(S.ready ? 'app' : 'loading');
+    startListeners();
+  });
+}
+
+function onDataReady() {
+  showScreen('app');
+  renderAll();
+  setTimeout(runDailyBackup, 4000);
+}
+
+// ---------- الكتابة ----------
+function reportWriteError(e) {
+  console.error(e);
+  toast(e && e.code === 'PERMISSION_DENIED' ? '⛔ رُفضت العملية من قواعد الحماية.' : '⚠️ تعذر الحفظ: ' + (e.message || e), { error: true });
+}
+// الكتابة لا تنتظر الخادم: Firebase يحدّث الشاشة فوراً ويرفع التعديل عند توفر الإنترنت
+const stripId = v => { if (v && typeof v === 'object' && 'id' in v) { const { id, ...rest } = v; return rest; } return v; };
+function dbSet(path, value) { return db.ref(path).set(stripId(value)).catch(reportWriteError); }
+function dbUpdate(path, value) { return db.ref(path).update(value).catch(reportWriteError); }
+function dbRemove(path) { return db.ref(path).remove().catch(reportWriteError); }
+
+// سجل الحركات الدائم: لا يمكن تعديله أو حذفه (قواعد الحماية)
+function logAction(action) {
+  if (!auth.currentUser) return;
+  db.ref('logs').push({ uid: auth.currentUser.uid, name: myName(), action: String(action).slice(0, 500), at: TS }).catch(console.error);
+}
+
+// السجلات المالية: تُنشأ ولا تُحذف ولا يُغيَّر مبلغها؛ الإلغاء فقط
+const MONEY = ['sales', 'expenses', 'settlements', 'adjustments', 'mortality'];
+function createMoney(coll, data, logText) {
+  const id = newId(coll);
+  const rec = { ...data, seasonId: S.meta.seasonId, date: data.date || getTodayStr(), by: S.me.uid, byName: myName(), at: TS };
+  dbSet(`${coll}/${id}`, rec);
+  if (logText) logAction(logText);
+  return id;
+}
+function voidMoney(coll, id, reason, logText) {
+  dbUpdate(`${coll}/${id}`, { voided: true, voidedBy: S.me.uid, voidedByName: myName(), voidedAt: TS, voidReason: String(reason || 'إلغاء').slice(0, 200) });
+  if (logText) logAction(logText);
+}
+
+// ---------- الأسماء والشركاء ----------
+function myName() { return S.me ? (S.profiles[S.me.uid]?.name || S.members[S.me.key]?.name || S.me.name) : ''; }
+function nameOf(uid) {
+  if (!uid) return '—';
+  if (S.profiles[uid]?.name) return S.profiles[uid].name;
+  const m = Object.values(S.members).find(x => x.uid === uid);
+  return m ? (m.name || m.email) : 'شريك سابق';
+}
+// الشركاء الذين دخلوا البرنامج مرة على الأقل (لهم معرّف)
+function partnerList() {
+  const map = new Map();
+  Object.values(S.members).forEach(m => { if (m.uid) map.set(m.uid, nameOf(m.uid)); });
+  // من لهم حركات مالية ثم أزيلوا من القائمة يظلون في الحسابات
+  [...live(S.sales), ...live(S.expenses)].forEach(r => { if (r.by && !map.has(r.by)) map.set(r.by, nameOf(r.by)); });
+  [...live(S.settlements), ...live(S.adjustments)].forEach(r => { if (r.partnerUid && !map.has(r.partnerUid)) map.set(r.partnerUid, nameOf(r.partnerUid)); });
+  return [...map.entries()].map(([uid, name]) => ({ uid, name }));
+}
+
+// ---------- الحسابات ----------
+function partnerBalance(uid) {
+  let b = 0;
+  live(S.sales).forEach(s => { if (s.by === uid) b += num(s.total); });
+  live(S.expenses).forEach(e => { if (e.by === uid) b -= num(e.amount); });
+  live(S.settlements).forEach(s => { if (s.partnerUid === uid) b -= num(s.amount); });
+  live(S.adjustments).forEach(a => { if (a.partnerUid === uid) b += num(a.amount); });
+  return b;
+}
+function bankBalance() {
+  return num(S.meta?.bankOpeningBalance) + live(S.settlements).reduce((s, x) => s + num(x.amount), 0);
+}
+function totalSales() { return live(S.sales).reduce((s, x) => s + num(x.total), 0); }
+function totalExpenses() { return live(S.expenses).reduce((s, x) => s + num(x.amount), 0); }
+function lotStats(lot) {
+  const sold = live(S.sales).filter(s => s.lotId === lot.id).reduce((a, s) => a + num(s.qty), 0);
+  const dead = live(S.mortality).filter(m => m.lotId === lot.id).reduce((a, m) => a + num(m.qty), 0);
+  const revenue = live(S.sales).filter(s => s.lotId === lot.id).reduce((a, s) => a + num(s.total), 0);
+  return { sold, dead, revenue, remaining: num(lot.hatched) - sold - dead };
+}
+function batchEggs(b) { return num(b.eggCount) - num(b.removed); }   // الموجود فعلاً بعد الفحص الضوئي
+function incubatorUsed(incId) { return vals(S.batches).filter(b => b.incubatorId === incId).reduce((s, b) => s + batchEggs(b), 0); }
+function shelfUsed(incId, shelf) { return vals(S.batches).filter(b => b.incubatorId === incId && num(b.shelf) === num(shelf)).reduce((s, b) => s + batchEggs(b), 0); }
+
+// ---------- النسخ الاحتياطي اليومي التلقائي ----------
+const BACKUP_KEYS = ['birds', 'incubators', 'batches', 'lots', 'bookings', 'contacts', 'maintenance', 'meta', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality', 'seasons'];
+function snapshotData() {
+  const o = { version: 2, takenAt: Date.now() };
+  BACKUP_KEYS.forEach(k => { o[k] = S[k]; });
+  return o;
+}
+async function runDailyBackup() {
+  if (!S.ready || !S.connected) return;
+  const ref = db.ref('backups/' + getTodayStr());
+  try {
+    const snap = await ref.child('byName').once('value');
+    if (snap.exists()) { S._lastBackupInfo = `✅ نسخة اليوم موجودة (بواسطة ${snap.val()})`; return; }
+    const data = JSON.stringify(snapshotData());
+    await ref.set({ at: TS, by: S.me.uid, byName: myName(), size: data.length, data });
+    S._lastBackupInfo = '✅ أُخذت نسخة اليوم الآن';
+    scheduleRender();
+  } catch (e) {
+    // شريك آخر أخذ نسخة اليوم في نفس اللحظة: لا مشكلة
+    if (e.code !== 'PERMISSION_DENIED') console.error('backup', e);
+  }
+}
