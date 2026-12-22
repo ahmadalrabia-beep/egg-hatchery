@@ -114,6 +114,14 @@ W(OWNER, {
   'lots/L1': { birdName: 'بط', hatched: 5, seasonId: 's2', carriedFrom: 'موسم 2026' }
 }, true, 'season close multi-path update');
 
+// --- push subscriptions ---
+const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', p256dh: 'BKx', auth: 'xyz', at: TS, device: 'SM-A' };
+W(OWNER, { 'pushSubs/u_owner/d1': sub }, true, 'member registers own phone for notifications');
+W(OWNER, { 'pushSubs/u_partner/d2': sub }, false, 'cannot register a phone in another partner name');
+W(OWNER, { 'pushSubs/u_owner/d3': { ...sub, endpoint: 'https://evil.example.com/x' } }, false, 'only official push services allowed as address');
+W(OUT, { 'pushSubs/u_out/d4': sub }, false, 'stranger cannot register for notifications');
+RD(OUT, 'pushSubs', false, 'stranger cannot read phone subscriptions');
+
 // --- removing a member revokes access ---
 W(OWNER, { ['members/' + key('ali.partner@gmail.com')]: null }, true, 'member removes partner');
 RD(PARTNER, 'sales', false, 'removed partner loses read access');

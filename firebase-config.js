@@ -14,3 +14,7 @@ const FIREBASE_CONFIG = {
 // ← "Web client (auto created by Google Service)"). يجب إضافة https://ahmadalrabia-beep.github.io
 // في "Authorized JavaScript origins" لنفس المعرّف.
 const GOOGLE_CLIENT_ID = '1061784112631-bdq3qe9l692k90spfg9p8p6242n0h81o.apps.googleusercontent.com';
+
+// خادم الإشعارات (Cloudflare Worker) والمفتاح العام للإشعارات (ليس سرياً)
+const PUSH_WORKER_URL = 'PASTE_WORKER_URL';
+const PUSH_PUBLIC_KEY = 'BNxXCukVDJM0W_GduS6L0XRHD_WWr6vqH8sFF_ZmJoVRePmZPsfx6Hb6tcG-vrKMHO_LNWZC-zS9vgJQNPD6Mh8';

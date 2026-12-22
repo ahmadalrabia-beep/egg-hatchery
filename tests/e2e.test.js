@@ -7,7 +7,7 @@ const SHOTS = path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const fakeSdk = fs.readFileSync(path.join(__dirname, 'rules-eval.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
-const testConfig = `const FIREBASE_CONFIG = { apiKey: 'test', authDomain: 'x', databaseURL: 'x', projectId: 'x', appId: 'x', messagingSenderId: '1' }; const GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';`;
+const testConfig = `const FIREBASE_CONFIG = { apiKey: 'test', authDomain: 'x', databaseURL: 'x', projectId: 'x', appId: 'x', messagingSenderId: '1' }; const GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com'; const PUSH_WORKER_URL = 'https://push.test/'; const PUSH_PUBLIC_KEY = 'BNxXCukVDJM0W_GduS6L0XRHD_WWr6vqH8sFF_ZmJoVRePmZPsfvzUmbZD5t9mk9ITlRLzC7y4VR8xMgiqDvl_o';`;
 // Fake Google Identity Services: renders a button that returns the tab's next user as the credential
 const fakeGis = `window.google = { accounts: { id: {
   initialize(cfg) { this._cb = cfg.callback; window.__gisCfg = cfg; },
@@ -29,6 +29,8 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   await ctx.route('https://www.gstatic.com/**', r => r.fulfill({ contentType: 'application/javascript', body: r.request().url().includes('app-compat') ? fakeSdk : '' }));
   await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'application/javascript', body: fakeGis }));
+  const pushCalls = [];
+  await ctx.route('https://push.test/**', r => { if (r.request().method() === 'POST') pushCalls.push({ auth: r.request().headers()['authorization'], body: r.request().postDataJSON() }); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' }, body: '{"ok":true,"sent":1}' }); });
   await ctx.route('**/firebase-config.js', r => r.fulfill({ contentType: 'application/javascript', body: testConfig }));
   await ctx.addInitScript(() => { localStorage.setItem('fake_owner', 'owner@gmail.com'); });
   const errors = [];
@@ -176,6 +178,7 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   ok((await A.evaluate(() => window.__beeps)) >= 1, 'owner is alerted while the app is in the background');
   ok((await A.locator('#activityBanner').innerText()).includes('بيع'), 'in-app banner shows the partner action itself');
   ok((await text(A, '#recentLogsList')).includes('فتح البرنامج'), 'partner opening the app appears in the activity log');
+  ok(pushCalls.some(c => c.auth === 'Bearer fake-id-token-u_partner' && /^[-A-Za-z0-9_]{10,40}$/.test(c.body.logId || '')), 'partner action is sent to the push server with his sign-in token and the log id');
   ok(!(await A.evaluate(() => window.__xss)) && !(await B.evaluate(() => window.__xss)), 'malicious name is not executed');
 
   // ===== Tampering from partner console =====

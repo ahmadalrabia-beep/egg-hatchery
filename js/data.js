@@ -16,7 +16,7 @@ const S = {
   members: {}, profiles: {}, meta: null,
   birds: {}, incubators: {}, batches: {}, lots: {},
   sales: {}, expenses: {}, settlements: {}, adjustments: {}, mortality: {},
-  bookings: {}, contacts: {}, maintenance: {}, seasons: {}, catalog: null,
+  bookings: {}, contacts: {}, maintenance: {}, seasons: {}, catalog: null, pushSubs: {},
   dailyChecks: {}, logs: []
 };
 
@@ -137,6 +137,7 @@ function authErrorText(e) {
 async function signOutUser() {
   if (!(await confirmDialog('هل تريد تسجيل الخروج من هذا الجهاز؟', { okLabel: 'خروج' }))) return;
   if (S.me) localStorage.removeItem('eh_cache_' + S.me.uid);
+  if (typeof unsubscribePush === 'function') await unsubscribePush();
   detachAll();
   try { window.google?.accounts?.id?.disableAutoSelect(); } catch (e) { /* */ }
   await auth.signOut();
@@ -191,6 +192,7 @@ function subscribeToday() {
 function startListeners() {
   ['members', 'profiles', 'birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance', 'seasons'].forEach(k => listen(db.ref(k), k));
   listen(db.ref('catalog'), 'catalog', snap => snap.val());
+  listen(db.ref('pushSubs'), 'pushSubs', snap => snap.val() || {});
   listen(db.ref('logs').limitToLast(40), 'logs', snap => {
     const arr = []; snap.forEach(c => { arr.push({ ...c.val(), id: c.key }); });
     return arr.reverse();
@@ -294,6 +296,7 @@ function onDataReady() {
     if (localStorage.getItem(k) !== today) { localStorage.setItem(k, today); logAction('👋 فتح البرنامج'); }
   } catch (e) { /* */ }
   setTimeout(ensureCatalog, 1500);
+  setTimeout(() => { if (typeof subscribePush === 'function') subscribePush(); }, 2500);
   renderAll();
   setTimeout(runDailyBackup, 4000);
 }
@@ -312,7 +315,10 @@ function dbRemove(path) { return db.ref(path).remove().catch(reportWriteError); 
 // سجل الحركات الدائم: لا يمكن تعديله أو حذفه (قواعد الحماية)
 function logAction(action) {
   if (!auth.currentUser) return;
-  db.ref('logs').push({ uid: auth.currentUser.uid, name: myName(), action: String(action).slice(0, 500), at: TS }).catch(console.error);
+  const ref = db.ref('logs').push();
+  ref.set({ uid: auth.currentUser.uid, name: myName(), action: String(action).slice(0, 500), at: TS })
+    .then(() => { if (typeof notifyPushServer === 'function') notifyPushServer(ref.key); })
+    .catch(console.error);
 }
 
 // السجلات المالية: تُنشأ ولا تُحذف ولا يُغيَّر مبلغها؛ الإلغاء فقط

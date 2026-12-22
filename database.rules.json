@@ -422,6 +422,33 @@
     "catalog": {
       ".read": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
       ".write": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "pushSubs": {
+      ".read": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      "$uid": {
+        "$sub": {
+          ".write": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists() && ($uid == auth.uid || !newData.exists())",
+          ".validate": "newData.hasChildren(['endpoint', 'p256dh', 'auth'])",
+          "endpoint": {
+            ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().matches(/^https:\\/\\/(fcm\\.googleapis\\.com|android\\.googleapis\\.com|updates\\.push\\.services\\.mozilla\\.com|web\\.push\\.apple\\.com|[a-z0-9.-]+\\.notify\\.windows\\.com)\\//)"
+          },
+          "p256dh": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "auth": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "device": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
