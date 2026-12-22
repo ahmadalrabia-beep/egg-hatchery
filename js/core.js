@@ -88,7 +88,7 @@ function openForm(cfg) {
       const mode = f.type === 'number' ? ' inputmode="decimal"' : '';
       input = `<input class="form-control" type="${f.type || 'text'}" value="${esc(f.value ?? '')}"${extra}${mode} ${attrs}>`;
     }
-    return `<div class="form-group"${f.half ? ' data-half="1"' : ''}><label for="${id}">${esc(f.label)}</label>${input}${f.hint ? `<small class="hint" id="${id}_hint">${esc(f.hint)}</small>` : ''}</div>`;
+    return `<div class="form-group"${f.half ? ' data-half="1"' : ''}><label for="${id}">${esc(f.label)}</label>${input}${f.hint != null ? `<small class="hint" id="${id}_hint">${esc(f.hint)}</small>` : ''}</div>`;
   });
 
   // ضم الحقول النصفية في صفوف من عمودين

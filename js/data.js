@@ -16,7 +16,7 @@ const S = {
   members: {}, profiles: {}, meta: null,
   birds: {}, incubators: {}, batches: {}, lots: {},
   sales: {}, expenses: {}, settlements: {}, adjustments: {}, mortality: {},
-  bookings: {}, contacts: {}, maintenance: {}, seasons: {},
+  bookings: {}, contacts: {}, maintenance: {}, seasons: {}, catalog: null,
   dailyChecks: {}, logs: []
 };
 
@@ -54,7 +54,7 @@ function scheduleRender() {
 }
 
 // ---------- ذاكرة محلية لفتح البرنامج بلا إنترنت ----------
-const CACHE_KEYS = ['members', 'profiles', 'meta', 'birds', 'incubators', 'batches', 'lots', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality', 'bookings', 'contacts', 'maintenance', 'seasons', 'dailyChecks', 'logs'];
+const CACHE_KEYS = ['catalog', 'members', 'profiles', 'meta', 'birds', 'incubators', 'batches', 'lots', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality', 'bookings', 'contacts', 'maintenance', 'seasons', 'dailyChecks', 'logs'];
 function saveCache() {
   if (!S.me || !S.ready) return;
   try {
@@ -190,6 +190,7 @@ function subscribeToday() {
 
 function startListeners() {
   ['members', 'profiles', 'birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance', 'seasons'].forEach(k => listen(db.ref(k), k));
+  listen(db.ref('catalog'), 'catalog', snap => snap.val());
   listen(db.ref('logs').limitToLast(40), 'logs', snap => {
     const arr = []; snap.forEach(c => { arr.push({ ...c.val(), id: c.key }); });
     return arr.reverse();
@@ -287,6 +288,7 @@ function startAuth() {
 
 function onDataReady() {
   showScreen('app');
+  setTimeout(ensureCatalog, 1500);
   renderAll();
   setTimeout(runDailyBackup, 4000);
 }
@@ -365,7 +367,7 @@ function incubatorUsed(incId) { return vals(S.batches).filter(b => b.incubatorId
 function shelfUsed(incId, shelf) { return vals(S.batches).filter(b => b.incubatorId === incId && num(b.shelf) === num(shelf)).reduce((s, b) => s + batchEggs(b), 0); }
 
 // ---------- النسخ الاحتياطي اليومي التلقائي ----------
-const BACKUP_KEYS = ['birds', 'incubators', 'batches', 'lots', 'bookings', 'contacts', 'maintenance', 'meta', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality', 'seasons'];
+const BACKUP_KEYS = ['catalog', 'birds', 'incubators', 'batches', 'lots', 'bookings', 'contacts', 'maintenance', 'meta', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality', 'seasons'];
 function snapshotData() {
   const o = { version: 2, takenAt: Date.now() };
   BACKUP_KEYS.forEach(k => { o[k] = S[k]; });

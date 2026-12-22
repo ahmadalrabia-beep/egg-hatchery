@@ -11,11 +11,11 @@ function renderArchive() {
   const closedLots = lots.filter(l => lotStats(l).remaining <= 0);
 
   document.getElementById('archiveList').innerHTML =
-    getPartnersFinanceHtml() + getSummaryHtml() +
+    getPartnersFinanceHtml() + getSummaryHtml() + getCostsHtml() +
     (openLots.length ? `<div class="section-title">🐥 دفعات بها صيصان (${openLots.length})</div>` + openLots.map(lotCard).join('') : '') +
     getBookingsHtml() +
     getMoneyListHtml('sales', '💵 المبيعات', s => `<strong>${esc(s.birdName)}</strong> ${esc(s.qty)} × ${esc(s.unitPrice)} = <strong>${fmtMoney(s.total)}</strong><br><span class="tiny muted">${esc(s.date)} | البائع: ${esc(s.byName)} | المشتري: ${esc(s.buyer || '-')}</span>`) +
-    getMoneyListHtml('expenses', '🛒 المشتريات والمصروفات', e => `<strong>${esc(e.category)}</strong> ${fmtMoney(e.amount)}<br><span class="tiny muted">${esc(e.details || '-')} | ${esc(e.date)} | دفعها: ${esc(e.byName)}</span>`) +
+    getMoneyListHtml('expenses', '🛒 المشتريات والمصروفات', e => { const c = catOf(expenseCat(e)); const sub = c.key === 'feed' ? ' - ' + expenseFeedType(e) + (e.bags ? ` (${e.bags} كيس × ${e.bagPrice})` : '') : c.key === 'maint' && e.part ? ` - ${e.part} (${e.incName || ''})` : ''; return `${c.icon} <strong>${esc(c.key === 'other' ? (e.category || c.label) : c.label)}</strong>${esc(sub)} ${fmtMoney(e.amount)}<br><span class="tiny muted">${esc(e.details || '-')} | ${esc(e.date)} | دفعها: ${esc(e.byName)}</span>`; }) +
     getMoneyListHtml('mortality', '⚠️ النفوق', m => `<strong>${esc(m.birdName)}</strong>: ${esc(m.qty)} صوص<br><span class="tiny muted">${esc(m.reason || '-')} | ${esc(m.date)} | ${esc(m.byName)}</span>`) +
     getBirdPerformanceHtml() + getMaintenanceHistoryHtml() + getPastSeasonsHtml() +
     (closedLots.length ? `<details class="card"><summary class="card-title">✅ دفعات مُصرَّفة بالكامل (${closedLots.length})</summary>${closedLots.map(lotCard).join('')}</details>` : '') +
@@ -94,7 +94,7 @@ function askVoid(coll, id) {
 function editMoney(coll, id) {
   const x = S[coll][id]; if (!x) return;
   if (coll === 'sales') return saleForm({ lotId: x.lotId || '', birdName: x.birdName, qty: x.qty, unitPrice: x.unitPrice, buyer: x.buyer, date: x.date, replaces: id });
-  if (coll === 'expenses') return expenseForm({ category: x.category, details: x.details, amount: x.amount, date: x.date, replaces: id });
+  if (coll === 'expenses') return expenseForm({ cat: expenseCat(x), category: x.category, details: x.details, amount: x.amount, date: x.date, feedType: x.feedType || (expenseCat(x) === 'feed' ? expenseFeedType(x) : ''), bags: x.bags, bagPrice: x.bagPrice, incubatorId: x.incubatorId, part: x.part, replaces: id });
 }
 
 // ---------- البيع ----------
@@ -197,29 +197,6 @@ function editLot(lotId) {
 
 // ---------- المصروفات ----------
 function recordNewExpense() { expenseForm({}); }
-function expenseForm(p) {
-  openForm({
-    title: p.replaces ? '✏️ تعديل مصروف' : '🛒 تسجيل شراء / مصروف',
-    hint: p.replaces ? 'سيُلغى التسجيل القديم ويُحفظ هذا مكانه.' : 'يُخصم المبلغ من عهدتك (أي أنك دفعته من جيبك).',
-    fields: [
-      { id: 'category', label: 'البند', value: p.category || '', required: true, placeholder: 'شراء بيض / أعلاف / كهرباء' },
-      { id: 'details', label: 'التفاصيل (اختياري)', value: p.details || '', placeholder: '10 أطباق بيض بط' },
-      { id: 'amount', label: 'المبلغ (ريال)', type: 'number', min: 0.01, step: '0.01', value: p.amount ?? '', required: true, half: true },
-      { id: 'date', label: 'التاريخ', type: 'date', value: p.date || getTodayStr(), required: true, half: true }
-    ],
-    onSubmit: v => {
-      const amount = num(v.amount);
-      if (amount <= 0) return 'المبلغ غير صحيح.';
-      const rec = { category: v.category.slice(0, 80), details: (v.details || '-').slice(0, 300), amount, date: v.date };
-      if (p.replaces) voidMoney('expenses', p.replaces, 'استُبدل بتعديل');
-      const id = createMoney('expenses', rec, `🛒 ${p.replaces ? 'عدّل مصروفاً إلى' : 'مصروف'} (${rec.category}): ${amount} ريال`);
-      toast(`✅ مصروف ${amount} ريال`, p.replaces ? {} : { undo: () => voidMoney('expenses', id, 'تراجع فوري', `تراجع عن مصروف ${rec.category}`) });
-      if (!p.replaces) setTimeout(() => offerWhatsApp('إرسال إشعار المصروف للمجموعة؟',
-        `🛒 *إشعار مشتريات*\n📅 ${v.date}\n👤 بواسطة: ${myName()}\n📌 ${rec.category}\n📝 ${rec.details}\n💸 *${amount} ريال*`), 100);
-    }
-  });
-}
-
 // ---------- البنك والتسويات ----------
 function partnerOptions() { return partnerList().map(p => [p.uid, p.name]); }
 
@@ -359,7 +336,7 @@ function getMaintenanceHistoryHtml() {
 function getPastSeasonsHtml() {
   const list = vals(S.seasons).sort((a, b) => num(b.closedAt) - num(a.closedAt));
   if (!list.length) return '';
-  return `<details class="card"><summary class="card-title">🏛️ المواسم السابقة</summary>${list.map(s => `<div class="row-between small"><span>📁 <strong>${esc(s.name)}</strong> (${esc(s.start)} ← ${esc(s.end)})</span><span>صافي: <strong class="ok-text">${fmtMoney(s.netProfit)}</strong></span></div>`).join('')}</details>`;
+  return `<details class="card"><summary class="card-title">🏛️ المواسم السابقة</summary>${list.map(s => `<div class="row-between small"><span>📁 <strong>${esc(s.name)}</strong> (${esc(s.start)} ← ${esc(s.end)})</span><span>صافي: <strong class="ok-text">${fmtMoney(s.netProfit)}</strong></span></div>${s.costByCat ? `<div class="tiny muted" style="padding:0 0 6px;">🌾 أعلاف ${fmtMoney(s.costByCat.feed)} | 🔧 صيانة ${fmtMoney(s.costByCat.maint)} | 🥚 بيض ${fmtMoney(s.costByCat.eggs)}</div>` : ''}`).join('')}</details>`;
 }
 
 // ---------- التصدير ----------
@@ -370,10 +347,11 @@ function exportFinanceToExcel() {
   csv += row(['رصيد البنك', 'متوفر', bankBalance()]);
   partnerList().forEach(p => { const b = partnerBalance(p.uid); csv += row([p.name, b > 0 ? 'عليه للبنك' : b < 0 ? 'له من الصندوق' : 'مُصفّى', Math.abs(b)]); });
   csv += row(['إجمالي المبيعات', '', totalSales()]) + row(['إجمالي المصروفات', '', totalExpenses()]) + row(['صافي الربح', '', totalSales() - totalExpenses()]) + '\n';
+  csv += costCsvRows(row);
   csv += row(['العمليات']) + row(['التاريخ', 'النوع', 'البند', 'الكمية', 'المبلغ', 'الشريك', 'ملاحظات', 'الحالة']);
   const all = [
     ...vals(S.sales).map(s => [s.date, 'بيع', s.birdName, s.qty, s.total, s.byName, 'المشتري: ' + (s.buyer || ''), s]),
-    ...vals(S.expenses).map(e => [e.date, 'مصروف', e.category, '-', e.amount, e.byName, e.details, e]),
+    ...vals(S.expenses).map(e => { const c = catOf(expenseCat(e)); return [e.date, 'مصروف - ' + c.label, c.key === 'feed' ? expenseFeedType(e) : c.key === 'maint' ? (e.part || e.category) : e.category, e.bags || '-', e.amount, e.byName, e.details, e]; }),
     ...vals(S.settlements).map(s => [s.date, 'تسوية بنكية', s.partnerName, '-', s.amount, s.byName, s.note || '', s]),
     ...vals(S.adjustments).map(a => [a.date, 'ذمة سابقة', a.partnerName, '-', a.amount, a.byName, a.note || '', a]),
     ...vals(S.mortality).map(m => [m.date, 'نفوق', m.birdName, m.qty, '-', m.byName, m.reason || '', m])
