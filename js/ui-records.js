@@ -14,8 +14,8 @@ function renderArchive() {
     getPartnersFinanceHtml() + getSummaryHtml() + getCostsHtml() +
     (openLots.length ? `<div class="section-title">🐥 دفعات بها صيصان (${openLots.length})</div>` + openLots.map(lotCard).join('') : '') +
     getBookingsHtml() +
-    getMoneyListHtml('sales', '💵 المبيعات', s => `<strong>${esc(s.birdName)}</strong> ${esc(s.qty)} × ${esc(s.unitPrice)} = <strong>${fmtMoney(s.total)}</strong><br><span class="tiny muted">${esc(s.date)} | البائع: ${esc(s.byName)} | المشتري: ${esc(s.buyer || '-')}</span>`) +
-    getMoneyListHtml('expenses', '🛒 المشتريات والمصروفات', e => { const c = catOf(expenseCat(e)); const sub = c.key === 'feed' ? ' - ' + expenseFeedType(e) + (e.bags ? ` (${e.bags} كيس × ${e.bagPrice})` : '') : c.key === 'maint' && e.part ? ` - ${e.part} (${e.incName || ''})` : ''; return `${c.icon} <strong>${esc(c.key === 'other' ? (e.category || c.label) : c.label)}</strong>${esc(sub)} ${fmtMoney(e.amount)}<br><span class="tiny muted">${esc(e.details || '-')} | ${esc(e.date)} | دفعها: ${esc(e.byName)}</span>`; }) +
+    getMoneyListHtml('sales', '💵 المبيعات', s => `<strong>${esc(s.birdName)}</strong> ${esc(s.qty)} × ${esc(s.unitPrice)} = <strong>${fmtMoney(s.total)}</strong><br><span class="tiny muted">${esc(s.date)} | البائع: ${esc(s.byName)} | المشتري: ${esc(s.buyer || '-')} | ${s.recvVia === 'transfer' ? '📲 تحويل' : '💵 نقداً'}</span>`) +
+    getMoneyListHtml('expenses', '🛒 المشتريات والمصروفات', e => { const c = catOf(expenseCat(e)); const sub = c.key === 'feed' ? ' - ' + expenseFeedType(e) + (e.bags ? ` (${e.bags} كيس × ${e.bagPrice})` : '') : c.key === 'maint' && e.part ? ` - ${e.part} (${e.incName || ''})` : ''; const src = { bank_transfer: '🏦 تحويل', bank_card: '💳 بطاقة المشروع', custody: '💵 من نقد المبيعات' }[payFromOf(e)]; return `${c.icon} <strong>${esc(c.key === 'other' ? (e.category || c.label) : c.label)}</strong>${esc(sub)} ${fmtMoney(e.amount)}${e.fee ? ` <span class="tiny muted">+ رسوم ${esc(e.fee)}</span>` : ''}<br><span class="tiny muted">${esc(e.details || '-')} | ${esc(e.date)} | ${esc(e.byName)} | ${src}</span>`; }) +
     getMoneyListHtml('mortality', '⚠️ النفوق', m => `<strong>${esc(m.birdName)}</strong>: ${esc(m.qty)} صوص<br><span class="tiny muted">${esc(m.reason || '-')} | ${esc(m.date)} | ${esc(m.byName)}</span>`) +
     getBirdPerformanceHtml() + getMaintenanceHistoryHtml() + getPastSeasonsHtml() +
     (closedLots.length ? `<details class="card"><summary class="card-title">✅ دفعات مُصرَّفة بالكامل (${closedLots.length})</summary>${closedLots.map(lotCard).join('')}</details>` : '') +
@@ -26,19 +26,24 @@ function renderArchive() {
 function getPartnersFinanceHtml() {
   const rows = partnerList().map(p => {
     const bal = partnerBalance(p.uid);
-    const st = bal > 0 ? `<strong class="danger">عليه للبنك: ${fmtMoney(bal)}</strong>` : bal < 0 ? `<strong class="ok-text">له من الصندوق: ${fmtMoney(-bal)}</strong>` : `<span class="muted">مُصفّى</span>`;
-    return `<div class="row-between small"><span>👤 <strong>${esc(p.name)}</strong></span><span>${st}</span></div>`;
+    const st = bal > 0 ? `<strong class="danger">بيده للمشروع: ${fmtMoney(bal)}</strong>` : bal < 0 ? `<strong class="ok-text">له على المشروع: ${fmtMoney(-bal)}</strong>` : `<span class="muted">لا شيء بيده</span>`;
+    return `<div class="row-between small"><span>👤 <strong>${esc(p.name)}</strong></span><span>${st} <button class="btn btn-light btn-xs" onclick="showCustodyStatement(${jsArg(p.uid)})" title="كشف">📄</button></span></div>`;
   }).join('');
   return `<div class="card accent-card">
-    <div class="card-title"><span>🏦 الحساب البنكي وعُهد الشركاء</span><span class="badge badge-green">البنك: ${fmtMoney(bankBalance())}</span></div>
+    <div class="card-title"><span>🏦 حساب المشروع وما بيد الشركاء</span><span class="badge badge-green">البنك: ${fmtMoney(bankBalance())}</span></div>
+    ${S.meta.bankOpeningDate ? '' : '<p class="small warn-text">⚠️ أدخل رصيد البنك الافتتاحي وتاريخه لتبدأ المتابعة الصحيحة.</p>'}
     ${rows || '<p class="muted small">لا توجد حركات مالية بعد.</p>'}
     <div class="btn-row" style="margin-top:10px;">
-      <button class="btn btn-light btn-sm" onclick="setBankOpening()">🏦 رصيد البنك الافتتاحي</button>
+      <button class="btn btn-primary btn-sm" style="width:auto;" onclick="recordSettlement()">💰 إيداع في البنك</button>
+      <button class="btn btn-blue btn-sm" onclick="showBankStatement()">🏦 كشف البنك</button>
+      <button class="btn btn-blue btn-sm" onclick="showCustodyStatement()">💵 كشف الشريك</button>
+    </div>
+    <div class="btn-row" style="margin-top:6px;">
+      <button class="btn btn-light btn-sm" onclick="setBankOpening()">🏦 الرصيد الافتتاحي</button>
       <button class="btn btn-light btn-sm" onclick="addAdjustment()">📝 ذمة سابقة</button>
       <button class="btn btn-orange btn-sm" onclick="calculateProfitDistribution()">⚖️ توزيع الأرباح</button>
-      <button class="btn btn-primary btn-sm" style="width:auto;" onclick="recordSettlement()">✅ تسوية بنكية</button>
     </div>
-    ${getMoneyListHtml('settlements', 'سجل التسويات', s => `${esc(s.partnerName)}: <strong>${fmtMoney(s.amount)}</strong> ${num(s.amount) >= 0 ? 'إيداع' : 'سحب'}<br><span class="tiny muted">${esc(s.date)} | سجّلها: ${esc(s.byName)}${s.note ? ' | ' + esc(s.note) : ''}</span>`, true)}
+    ${getMoneyListHtml('settlements', 'سجل الإيداعات', s => `${esc(s.partnerName)}: <strong>${fmtMoney(Math.abs(num(s.amount)))}</strong> ${num(s.amount) >= 0 ? 'إيداع' : 'سحب'}${s.fee ? ` <span class="tiny muted">(+ رسوم ${esc(s.fee)})</span>` : ''}<br><span class="tiny muted">${esc(s.date)} | سجّلها: ${esc(s.byName)}${s.note ? ' | ' + esc(s.note) : ''}</span>`, true)}
     ${getMoneyListHtml('adjustments', 'سجل الذمم السابقة', a => `${esc(a.partnerName)}: <strong>${fmtMoney(a.amount)}</strong><br><span class="tiny muted">${esc(a.note || '')} | ${esc(a.date)} | ${esc(a.byName)}</span>`, true)}
   </div>`;
 }
@@ -93,8 +98,8 @@ function askVoid(coll, id) {
 // التعديل = إلغاء القديم وتسجيل جديد (المبالغ محمية من التغيير المباشر)
 function editMoney(coll, id) {
   const x = S[coll][id]; if (!x) return;
-  if (coll === 'sales') return saleForm({ lotId: x.lotId || '', birdName: x.birdName, qty: x.qty, unitPrice: x.unitPrice, buyer: x.buyer, date: x.date, replaces: id });
-  if (coll === 'expenses') return expenseForm({ cat: expenseCat(x), category: x.category, details: x.details, amount: x.amount, date: x.date, feedType: x.feedType || (expenseCat(x) === 'feed' ? expenseFeedType(x) : ''), bags: x.bags, bagPrice: x.bagPrice, incubatorId: x.incubatorId, part: x.part, replaces: id });
+  if (coll === 'sales') return saleForm({ lotId: x.lotId || '', birdName: x.birdName, qty: x.qty, unitPrice: x.unitPrice, buyer: x.buyer, date: x.date, recvVia: x.recvVia, replaces: id });
+  if (coll === 'expenses') return expenseForm({ cat: expenseCat(x), category: x.category, details: x.details, amount: x.amount, date: x.date, feedType: x.feedType || (expenseCat(x) === 'feed' ? expenseFeedType(x) : ''), bags: x.bags, bagPrice: x.bagPrice, incubatorId: x.incubatorId, part: x.part, payFrom: payFromOf(x), fee: x.fee, replaces: id });
 }
 
 // ---------- البيع ----------
@@ -118,6 +123,7 @@ function saleForm(p) {
         onInput: v => setFormHint('total', v.qty && v.price !== '' ? `الإجمالي: ${num(v.qty) * num(v.price)} ريال` : '') },
       { id: 'buyer', label: 'المشتري (اختياري)', value: p.buyer || '', half: true },
       { id: 'date', label: 'التاريخ', type: 'date', value: p.date || getTodayStr(), required: true, half: true },
+      { id: 'recv', label: 'استلمت المبلغ', type: 'select', value: p.recvVia || (() => { try { return localStorage.getItem('eh_recv_' + S.me.uid) || 'cash'; } catch (e) { return 'cash'; } })(), options: [['cash', '💵 نقداً'], ['transfer', '📲 تحويل إلى حسابي']] },
       { id: 'total', type: 'info', html: '<small class="hint" id="mf_total_hint"></small>' }
     ],
     onSubmit: v => {
@@ -126,7 +132,8 @@ function saleForm(p) {
       if (price < 0) return 'السعر غير صحيح.';
       if (v.lot && qty > maxFor(v.lot)) return `المتبقي في هذه الدفعة ${maxFor(v.lot)} فقط (بعد خصم المباع والنافق).`;
       const total = Math.round(qty * price * 100) / 100;
-      const rec = { birdName: v.bird.slice(0, 80), qty, unitPrice: price, total, buyer: (v.buyer || 'عميل نقدي').slice(0, 80), date: v.date };
+      const rec = { birdName: v.bird.slice(0, 80), qty, unitPrice: price, total, buyer: (v.buyer || 'عميل نقدي').slice(0, 80), date: v.date, recvVia: v.recv === 'transfer' ? 'transfer' : 'cash' };
+      try { localStorage.setItem('eh_recv_' + S.me.uid, rec.recvVia); } catch (e) { /* */ }
       if (v.lot) rec.lotId = v.lot;
       if (p.replaces) voidMoney('sales', p.replaces, 'استُبدلت بتعديل');
       const id = createMoney('sales', rec, `💰 ${p.replaces ? 'عدّل بيعاً إلى' : 'بيع'}: ${qty} ${rec.birdName} بمبلغ ${total} ريال`);
@@ -200,19 +207,6 @@ function recordNewExpense() { expenseForm({}); }
 // ---------- البنك والتسويات ----------
 function partnerOptions() { return partnerList().map(p => [p.uid, p.name]); }
 
-function setBankOpening() {
-  openForm({
-    title: '🏦 رصيد البنك الافتتاحي',
-    hint: 'الرصيد الموجود في الحساب البنكي عند بداية الموسم.',
-    fields: [{ id: 'v', label: 'المبلغ (ريال)', type: 'number', step: '0.01', value: num(S.meta.bankOpeningBalance), required: true }],
-    onSubmit: v => {
-      const prev = num(S.meta.bankOpeningBalance);
-      dbUpdate('meta', { bankOpeningBalance: num(v.v) });
-      logAction(`حدّث رصيد البنك الافتتاحي من ${prev} إلى ${num(v.v)} ريال`);
-    }
-  });
-}
-
 function addAdjustment() {
   const opts = partnerOptions();
   if (!opts.length) return toast('لا يوجد شركاء دخلوا البرنامج بعد.', { error: true });
@@ -228,30 +222,6 @@ function addAdjustment() {
       if (!amount) return 'أدخل مبلغاً غير صفري.';
       const name = nameOf(v.p);
       createMoney('adjustments', { partnerUid: v.p, partnerName: name.slice(0, 80), amount, note: v.note.slice(0, 200) }, `سجّل ذمة سابقة (${amount} ريال) على ${name}: ${v.note}`);
-    }
-  });
-}
-
-function recordSettlement() {
-  const opts = partnerOptions();
-  if (!opts.length) return toast('لا يوجد شركاء دخلوا البرنامج بعد.', { error: true });
-  const balHint = uid => { const b = partnerBalance(uid); return b > 0 ? `عليه حالياً: ${b} ريال` : b < 0 ? `له حالياً: ${-b} ريال` : 'حسابه مُصفّى'; };
-  openForm({
-    title: '✅ تسوية بنكية',
-    fields: [
-      { id: 'p', label: 'الشريك', type: 'select', options: opts, value: opts[0][0], hint: balHint(opts[0][0]),
-        onInput: v => { setFormHint('p', balHint(v.p)); document.getElementById('mf_amount').value = partnerBalance(v.p); } },
-      { id: 'amount', label: 'المبلغ (ريال)', type: 'number', step: '0.01', value: partnerBalance(opts[0][0]), required: true, hint: 'موجب = أودعه في البنك، سالب = استلمه الشريك من البنك' },
-      { id: 'note', label: 'ملاحظة (اختياري)', placeholder: 'رقم الحوالة مثلاً' }
-    ],
-    onSubmit: v => {
-      const amount = num(v.amount);
-      if (!amount) return 'أدخل مبلغاً غير صفري.';
-      const name = nameOf(v.p);
-      const after = partnerBalance(v.p) - amount, bankAfter = bankBalance() + amount;   // قبل الحفظ حتى لا تُحسب مرتين
-      createMoney('settlements', { partnerUid: v.p, partnerName: name.slice(0, 80), amount, note: (v.note || '').slice(0, 200) }, `اعتماد تسوية بنكية للشريك ${name} بمبلغ ${amount} ريال`);
-      setTimeout(() => offerWhatsApp('إرسال إشعار التسوية للمجموعة؟',
-        `🏦 *إشعار تسوية بنكية*\n📅 ${getTodayStr()}\n👤 الشريك: *${name}*\n💵 المبلغ: *${amount} ريال*\n📊 المتبقي في ذمته: *${after} ريال*\n💰 رصيد البنك: *${bankAfter} ريال*`), 100);
     }
   });
 }
@@ -278,7 +248,7 @@ function calculateProfitDistribution() {
       }).join('');
       logAction(`حسب توزيع الأرباح لصافي ${net} ريال (${partners.map(p => p.name + ' ' + num(v['p_' + p.uid]) + '%').join('، ')})`);
       setTimeout(() => infoDialog('نتيجة توزيع الأرباح',
-        `<div class="scroll"><table class="tbl"><tr><th>الشريك</th><th>النسبة</th><th>النصيب</th><th>بيده</th><th>الإجراء</th></tr>${rows}</table></div><p class="tiny muted">"بيده" = رصيد عهدته الحالي (المبيعات − المصروفات − التسويات + الذمم).</p>`,
+        `<div class="scroll"><table class="tbl"><tr><th>الشريك</th><th>النسبة</th><th>النصيب</th><th>بيده</th><th>الإجراء</th></tr>${rows}</table></div><p class="tiny muted">"بيده" = ما بيده للمشروع الآن (مبيعاته − مشترياته من النقد − إيداعاته ورسومها + الذمم).</p>`,
         [{ label: '📤 واتساب', onClick: () => openWhatsApp(text) }]), 50);
     }
   });
@@ -345,14 +315,14 @@ function exportFinanceToExcel() {
   let csv = '\uFEFF' + row([`كشف حساب المفقس - ${S.meta.seasonName}`]) + row(['تاريخ الاستخراج', getTodayStr(), 'بواسطة', myName()]) + '\n';
   csv += row(['الملخص']) + row(['البيان', 'الحالة', 'المبلغ (ريال)']);
   csv += row(['رصيد البنك', 'متوفر', bankBalance()]);
-  partnerList().forEach(p => { const b = partnerBalance(p.uid); csv += row([p.name, b > 0 ? 'عليه للبنك' : b < 0 ? 'له من الصندوق' : 'مُصفّى', Math.abs(b)]); });
+  partnerList().forEach(p => { const b = partnerBalance(p.uid); csv += row([p.name, b > 0 ? 'بيده للمشروع' : b < 0 ? 'له على المشروع' : 'لا شيء بيده', Math.abs(b)]); });
   csv += row(['إجمالي المبيعات', '', totalSales()]) + row(['إجمالي المصروفات', '', totalExpenses()]) + row(['صافي الربح', '', totalSales() - totalExpenses()]) + '\n';
   csv += costCsvRows(row);
   csv += row(['العمليات']) + row(['التاريخ', 'النوع', 'البند', 'الكمية', 'المبلغ', 'الشريك', 'ملاحظات', 'الحالة']);
   const all = [
     ...vals(S.sales).map(s => [s.date, 'بيع', s.birdName, s.qty, s.total, s.byName, 'المشتري: ' + (s.buyer || ''), s]),
-    ...vals(S.expenses).map(e => { const c = catOf(expenseCat(e)); return [e.date, 'مصروف - ' + c.label, c.key === 'feed' ? expenseFeedType(e) : c.key === 'maint' ? (e.part || e.category) : e.category, e.bags || '-', e.amount, e.byName, e.details, e]; }),
-    ...vals(S.settlements).map(s => [s.date, 'تسوية بنكية', s.partnerName, '-', s.amount, s.byName, s.note || '', s]),
+    ...vals(S.expenses).map(e => { const c = catOf(expenseCat(e)); return [e.date, 'مصروف - ' + c.label + ' - ' + ({ bank_transfer: 'تحويل من البنك', bank_card: 'بطاقة المشروع', custody: 'من العهدة' }[payFromOf(e)]) + (e.fee ? ` (رسوم ${e.fee})` : ''), c.key === 'feed' ? expenseFeedType(e) : c.key === 'maint' ? (e.part || e.category) : e.category, e.bags || '-', e.amount, e.byName, e.details, e]; }),
+    ...vals(S.settlements).map(s => [s.date, num(s.amount) >= 0 ? 'إيداع في البنك' : 'سحب من البنك', s.partnerName, '-', s.amount, s.byName, (s.fee ? `رسوم ${s.fee} ` : '') + (s.note || ''), s]),
     ...vals(S.adjustments).map(a => [a.date, 'ذمة سابقة', a.partnerName, '-', a.amount, a.byName, a.note || '', a]),
     ...vals(S.mortality).map(m => [m.date, 'نفوق', m.birdName, m.qty, '-', m.byName, m.reason || '', m])
   ].sort((a, b) => (a[0] < b[0] ? -1 : 1));

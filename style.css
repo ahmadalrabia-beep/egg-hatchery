@@ -327,7 +327,7 @@ header .user-badge { border: none; color: white; font: inherit; font-size: 0.8re
 .modal.open { display: flex; }
 .modal-box { background: white; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 30px rgba(0,0,0,0.2); animation: up 0.18s ease-out; }
 @media (min-width: 600px) { .modal { align-items: center; } .modal-box { border-radius: 16px; } }
-@keyframes up { from { transform: translateY(30px); opacity: 0; } }
+@keyframes up { from { transform: translateY(30px); } }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .modal-head h3 { font-size: 1.1rem; color: var(--primary); }
 .modal-x { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--muted); padding: 4px 8px; }
@@ -411,3 +411,10 @@ details.nested { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(-
 .cost-bar i.cat-meds { background: #8e5bb5; }
 .cost-bar i.cat-power { background: #1e88e5; }
 .section-sub { font-weight: 700; color: var(--primary); margin: 14px 0 6px; font-size: 0.9rem; }
+
+/* الكشوف */
+.stmt-filters { display: grid; gap: 6px; margin: 10px 0; }
+.stmt td { font-size: 0.8rem; vertical-align: top; }
+.stmt tr.pre-open td { opacity: 0.55; }
+.reconcile { background: #f1f5f9; border-radius: 10px; padding: 8px 10px; margin: 8px 0; display: grid; gap: 6px; }
+.warn-text { color: #b45309; }

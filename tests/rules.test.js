@@ -83,10 +83,15 @@ W(OWNER, { 'expenses/e2': { cat: 'feed', category: 'أعلاف', feedType: 'لا
 W(OWNER, { 'expenses/e3': { cat: 'maint', category: 'صيانة وقطع غيار', part: 'مروحة', incubatorId: 'i1', incName: 'فقاسة 1', details: '-', amount: 80, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'maintenance purchase with part and incubator');
 W(OWNER, { 'expenses/e4': { cat: 'gifts', category: 'x', details: '-', amount: 5, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, false, 'unknown expense category rejected');
 W(OWNER, { 'expenses/e2/bags': 1 }, false, 'cannot change number of bags after recording');
+W(OWNER, { 'expenses/e5': { cat: 'feed', category: 'أعلاف', feedType: 'بياض', bags: 5, bagPrice: 50, payFrom: 'bank_transfer', fee: 0.58, details: '-', amount: 250, seasonId: 's1', date: '2026-12-15', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'backdated bank-transfer purchase with fee');
+W(OWNER, { 'expenses/e5/fee': 0 }, false, 'cannot change the fee after recording');
+W(OWNER, { 'expenses/e6': { cat: 'other', category: 'x', payFrom: 'friend', details: '-', amount: 5, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, false, 'unknown payment source rejected');
+W(OWNER, { 'sales/s9': { birdName: 'بط', qty: 2, unitPrice: 5, total: 10, buyer: 'x', recvVia: 'transfer', seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'n', at: TS } }, true, 'sale received by transfer');
 W(PARTNER, { 'catalog/feedTypes/x': { name: 'علف جديد', order: 4 } }, true, 'member adds a feed type');
 W(OUT, { 'catalog/feedTypes/y': { name: 'x', order: 5 } }, false, 'stranger cannot change the lists');
 W(OWNER, { 'settlements/t1': { partnerUid: 'u_partner', partnerName: 'علي', amount: 50, note: '', seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'member records settlement for partner');
 W(OWNER, { 'settlements/t1/partnerUid': 'u_owner' }, false, 'cannot move settlement to another partner');
+W(PARTNER, { 'settlements/t2': { partnerUid: 'u_partner', partnerName: 'علي', amount: 100, fee: 0.58, note: '', seasonId: 's1', date: '2026-12-20', by: 'u_partner', byName: 'علي', at: TS } }, true, 'deposit with transfer fee');
 
 // --- logs ---
 W(PARTNER, { 'logs/l1': { uid: 'u_partner', name: 'علي', action: 'شيء', at: TS } }, true, 'partner writes log');

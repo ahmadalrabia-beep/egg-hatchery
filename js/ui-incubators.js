@@ -252,7 +252,8 @@ function resolveIncubatorFault(incId) {
       { id: 'cost', label: 'تكلفة القطع والمواد (ريال)', type: 'number', min: 0, value: 0, hint: 'تُسجَّل كمصروف صيانة عليك إذا كانت أكبر من صفر' },
       { id: 'part', label: 'القطعة المستبدلة', type: 'select', value: catalogList('partTypes')[0]?.name, options: [...catalogList('partTypes').map(x => [x.name, x.name]), ['__other', 'أخرى…'], ['بدون قطع', 'بدون قطع (أجرة / إصلاح فقط)']],
         onInput: v => toggleField('partOther', v.part === '__other') },
-      { id: 'partOther', label: 'اسم القطعة' }
+      { id: 'partOther', label: 'اسم القطعة' },
+      { id: 'payFrom', label: 'مصدر الدفع', type: 'select', value: defaultPayFrom(), options: PAY_FROM }
     ],
     submitLabel: 'تسجيل الإصلاح',
     onSubmit: v => {
@@ -261,7 +262,12 @@ function resolveIncubatorFault(incId) {
       if (cost < 0) return 'التكلفة غير صحيحة.';
       dbSet(`maintenance/${newId('maintenance')}`, { incubatorId: incId, incName: inc.name, issue: inc.fault.issue, notes: v.notes, cost, by: S.me.uid, date: getTodayStr(), at: Date.now() });
       const part = (v.part === '__other' ? (v.partOther || 'غير محدد') : v.part).slice(0, 80);
-      if (cost > 0) createMoney('expenses', { cat: 'maint', category: 'صيانة وقطع غيار', part, incubatorId: incId, incName: inc.name.slice(0, 80), details: v.notes.slice(0, 300), amount: cost });
+      if (cost > 0) {
+        const rec = { cat: 'maint', category: 'صيانة وقطع غيار', part, incubatorId: incId, incName: inc.name.slice(0, 80), details: v.notes.slice(0, 300), amount: cost, payFrom: v.payFrom };
+        if (v.payFrom === 'bank_transfer' && transferFee() > 0) rec.fee = transferFee();
+        rememberPayFrom(v.payFrom);
+        createMoney('expenses', rec);
+      }
       dbRemove(`incubators/${incId}/fault`);
       logAction(`✅ صيانة ${inc.name} (${v.notes}) بتكلفة ${cost} ريال`);
       setTimeout(() => offerWhatsApp('تمت الصيانة. إشعار الشركاء بجاهزية الفقاسة؟',

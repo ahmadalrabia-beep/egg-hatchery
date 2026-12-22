@@ -123,6 +123,9 @@
         },
         "note": {
           ".validate": "newData.isString() && newData.val().length <= 200 && (!data.exists() || newData.val() == data.val())"
+        },
+        "recvVia": {
+          ".validate": "newData.isString() && newData.val().matches(/^(cash|transfer)$/) && (!data.exists() || newData.val() == data.val())"
         }
       }
     },
@@ -196,6 +199,12 @@
         },
         "part": {
           ".validate": "newData.isString() && newData.val().length <= 80 && (!data.exists() || newData.val() == data.val())"
+        },
+        "payFrom": {
+          ".validate": "newData.isString() && newData.val().matches(/^(custody|bank_transfer|bank_card)$/) && (!data.exists() || newData.val() == data.val())"
+        },
+        "fee": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && (!data.exists() || newData.val() == data.val())"
         }
       }
     },
@@ -251,6 +260,9 @@
         },
         "note": {
           ".validate": "newData.isString() && newData.val().length <= 200 && (!data.exists() || newData.val() == data.val())"
+        },
+        "fee": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && (!data.exists() || newData.val() == data.val())"
         }
       }
     },

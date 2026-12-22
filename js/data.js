@@ -343,19 +343,71 @@ function partnerList() {
 }
 
 // ---------- الحسابات ----------
+// ---------- مصادر الدفع ----------
+// custody: من النقد/الحساب الذي بيد الشريك (يُخصم مما بيده)
+// bank_transfer: تحويل من حساب المشروع (يُخصم من البنك مع رسوم التحويل)
+// bank_card: بطاقة حساب المشروع (يُخصم من البنك)
+const payFromOf = e => e.payFrom || 'custody';   // المشتريات المسجلة قبل هذا التحديث تُعامل كأنها من العهدة
+const isBankPaid = e => payFromOf(e) === 'bank_transfer' || payFromOf(e) === 'bank_card';
+const transferFee = () => (S.meta && S.meta.transferFee != null ? num(S.meta.transferFee) : 0.58);
+
+// ما بيد الشريك للمشروع (موجب) أو ما له على المشروع (سالب)
 function partnerBalance(uid) {
   let b = 0;
   live(S.sales).forEach(s => { if (s.by === uid) b += num(s.total); });
-  live(S.expenses).forEach(e => { if (e.by === uid) b -= num(e.amount); });
-  live(S.settlements).forEach(s => { if (s.partnerUid === uid) b -= num(s.amount); });
+  live(S.expenses).forEach(e => { if (e.by === uid && !isBankPaid(e)) b -= num(e.amount) + num(e.fee); });
+  live(S.settlements).forEach(s => { if (s.partnerUid === uid) b -= num(s.amount) + num(s.fee); });
   live(S.adjustments).forEach(a => { if (a.partnerUid === uid) b += num(a.amount); });
-  return b;
+  return round2(b);
+}
+const round2 = v => Math.round(v * 100) / 100;
+
+// هل تدخل الحركة في رصيد البنك؟ الحركات المؤرخة قبل تاريخ الرصيد الافتتاحي مضمّنة فيه أصلاً
+function countsForBank(r) {
+  const od = S.meta && S.meta.bankOpeningDate;
+  if (!od) return true;
+  if (r.date > od) return true;
+  if (r.date < od) return false;
+  return num(r.at) > num(S.meta.bankOpeningSetAt);
+}
+// حركات البنك: [{ date, at, amount (+/-), desc, kind, counted, rec }]
+function bankMovements() {
+  const out = [];
+  live(S.settlements).forEach(s => out.push({ date: s.date, at: num(s.at), amount: num(s.amount), kind: num(s.amount) >= 0 ? 'deposit' : 'withdraw',
+    desc: `${num(s.amount) >= 0 ? 'إيداع من' : 'سحب إلى'} ${s.partnerName}${s.note ? ' - ' + s.note : ''}`, rec: s }));
+  live(S.expenses).filter(isBankPaid).forEach(e => {
+    out.push({ date: e.date, at: num(e.at), amount: -num(e.amount), kind: payFromOf(e), desc: `${payFromOf(e) === 'bank_card' ? 'بطاقة' : 'تحويل'}: ${expenseLabel(e)} (${e.byName})`, rec: e });
+    if (num(e.fee)) out.push({ date: e.date, at: num(e.at) + 1, amount: -num(e.fee), kind: 'fee', desc: 'رسوم تحويل', rec: e });
+  });
+  out.forEach(m => { m.counted = countsForBank(m); });
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at));
 }
 function bankBalance() {
-  return num(S.meta?.bankOpeningBalance) + live(S.settlements).reduce((s, x) => s + num(x.amount), 0);
+  return round2(num(S.meta?.bankOpeningBalance) + bankMovements().filter(m => m.counted).reduce((s, m) => s + m.amount, 0));
+}
+// حركات عهدة شريك: مبيعاته، مشترياته من العهدة، إيداعاته، الذمم
+function custodyMovements(uid) {
+  const out = [];
+  live(S.sales).filter(s => s.by === uid).forEach(s => out.push({ date: s.date, at: num(s.at), amount: num(s.total), desc: `بيع ${s.qty} ${s.birdName}${s.buyer ? ' - ' + s.buyer : ''} (${s.recvVia === 'transfer' ? 'تحويل لحسابه' : 'نقداً'})` }));
+  live(S.expenses).filter(e => e.by === uid && !isBankPaid(e)).forEach(e => out.push({ date: e.date, at: num(e.at), amount: -(num(e.amount) + num(e.fee)), desc: `شراء: ${expenseLabel(e)}` }));
+  live(S.settlements).filter(s => s.partnerUid === uid).forEach(s => {
+    out.push({ date: s.date, at: num(s.at), amount: -num(s.amount), desc: num(s.amount) >= 0 ? 'إيداع في حساب المشروع' : 'استلام من حساب المشروع' });
+    if (num(s.fee)) out.push({ date: s.date, at: num(s.at) + 1, amount: -num(s.fee), desc: 'رسوم تحويل الإيداع' });
+  });
+  live(S.adjustments).filter(a => a.partnerUid === uid).forEach(a => out.push({ date: a.date, at: num(a.at), amount: num(a.amount), desc: a.note || 'ذمة' }));
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at));
+}
+function totalFees() {
+  return round2(live(S.expenses).reduce((s, e) => s + num(e.fee), 0) + live(S.settlements).reduce((s, x) => s + num(x.fee), 0));
+}
+function expenseLabel(e) {
+  if (typeof catOf !== 'function') return e.category || '';
+  const c = catOf(expenseCat(e));
+  return c.key === 'feed' ? `${c.label} - ${expenseFeedType(e)}${e.bags ? ` (${e.bags} كيس)` : ''}` : c.key === 'maint' && e.part ? `${e.part}` : (e.category || c.label);
 }
 function totalSales() { return live(S.sales).reduce((s, x) => s + num(x.total), 0); }
-function totalExpenses() { return live(S.expenses).reduce((s, x) => s + num(x.amount), 0); }
+// المصروفات تشمل رسوم التحويل البنكية (تكلفة على المشروع)
+function totalExpenses() { return round2(live(S.expenses).reduce((s, x) => s + num(x.amount), 0) + totalFees()); }
 function lotStats(lot) {
   const sold = live(S.sales).filter(s => s.lotId === lot.id).reduce((a, s) => a + num(s.qty), 0);
   const dead = live(S.mortality).filter(m => m.lotId === lot.id).reduce((a, m) => a + num(m.qty), 0);

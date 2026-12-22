@@ -9,9 +9,22 @@ const EXP_CATS = [
   { key: 'eggs', label: 'شراء بيض', icon: '🥚' },
   { key: 'meds', label: 'أدوية وتحصينات', icon: '💊' },
   { key: 'power', label: 'كهرباء ووقود', icon: '⚡' },
-  { key: 'other', label: 'أخرى', icon: '📦' }
+  { key: 'other', label: 'أخرى', icon: '📦' },
+  { key: 'fees', label: 'رسوم تحويل بنكية', icon: '🏧', auto: true }   // تُحسب تلقائياً من الرسوم، ولا تُختار في النموذج
 ];
-const catOf = key => EXP_CATS.find(c => c.key === key) || EXP_CATS[EXP_CATS.length - 1];
+const PAY_FROM = [
+  ['bank_transfer', '🏦 تحويل من حساب المشروع'],
+  ['bank_card', '💳 بطاقة حساب المشروع'],
+  ['custody', '💵 من نقد المبيعات الذي بيدي']
+];
+function lastPayFrom() { try { return localStorage.getItem('eh_payFrom_' + S.me.uid) || ''; } catch (e) { return ''; } }
+function rememberPayFrom(v) { try { localStorage.setItem('eh_payFrom_' + S.me.uid, v); } catch (e) { /* */ } }
+function defaultPayFrom() {
+  const last = lastPayFrom();
+  if (last) return last;
+  return partnerBalance(S.me.uid) > 0 ? 'custody' : 'bank_transfer';   // من بيده مبيعات يبدأ بالعهدة
+}
+const catOf = key => EXP_CATS.find(c => c.key === key) || EXP_CATS.find(c => c.key === 'other');
 
 const DEFAULT_CATALOG = {
   feedTypes: { f1: { name: 'مجروش (للصيصان)', order: 1 }, f2: { name: 'لاحم (للتربية)', order: 2 }, f3: { name: 'بياض (للأمهات)', order: 3 } },
@@ -71,6 +84,7 @@ function expenseForm(p) {
     ['inc', 'part'].forEach(f => toggleField(f, c === 'maint'));
     toggleField('partOther', c === 'maint' && v.part === '__other');
     toggleField('amount', c !== 'feed');
+    toggleField('fee', v.payFrom === 'bank_transfer');
     toggleField('details', true);
     const lbl = document.querySelector('label[for="mf_details"]');
     if (lbl) lbl.textContent = c === 'other' ? 'ماذا اشتريت؟' : 'التفاصيل (اختياري)';
@@ -81,7 +95,7 @@ function expenseForm(p) {
     hint: p.replaces ? 'سيُلغى التسجيل القديم ويُحفظ هذا مكانه.' : 'يُخصم المبلغ من عهدتك (أي أنك دفعته من جيبك).',
     noAutofocus: true,
     fields: [
-      { id: 'cat', label: 'البند', type: 'select', value: cat0, options: EXP_CATS.map(c => [c.key, `${c.icon} ${c.label}`]), onInput: update },
+      { id: 'cat', label: 'البند', type: 'select', value: cat0, options: EXP_CATS.filter(c => !c.auto).map(c => [c.key, `${c.icon} ${c.label}`]), onInput: update },
       { id: 'feedType', label: 'نوع العلف', type: 'select', value: p.feedType || feeds[0]?.name, options: feeds.map(f => [f.name, f.name]) },
       { id: 'bags', label: 'عدد الأكياس', type: 'number', min: 1, value: p.bags ?? '', half: true, onInput: update },
       { id: 'bagPrice', label: 'سعر الكيس (ريال)', type: 'number', min: 0.01, step: '0.01', value: p.bagPrice ?? '', half: true, hint: '', onInput: update },
@@ -90,7 +104,9 @@ function expenseForm(p) {
       { id: 'partOther', label: 'اسم القطعة', value: p.part && !parts.some(x => x.name === p.part) ? p.part : '' },
       { id: 'details', label: 'التفاصيل (اختياري)', value: p.details && p.details !== '-' ? p.details : '', placeholder: 'المورد، ملاحظات…' },
       { id: 'amount', label: 'المبلغ (ريال)', type: 'number', min: 0.01, step: '0.01', value: p.amount ?? '', half: true },
-      { id: 'date', label: 'التاريخ', type: 'date', value: p.date || getTodayStr(), required: true, half: true }
+      { id: 'date', label: 'التاريخ', type: 'date', value: p.date || getTodayStr(), required: true, half: true, hint: 'يمكن اختيار تاريخ سابق لعملية قديمة' },
+      { id: 'payFrom', label: 'مصدر الدفع', type: 'select', value: p.payFrom || defaultPayFrom(), options: PAY_FROM, onInput: update },
+      { id: 'fee', label: 'رسوم التحويل (ريال)', type: 'number', min: 0, step: '0.01', value: p.fee ?? transferFee() }
     ],
     onSubmit: v => {
       const c = catOf(v.cat);
@@ -116,22 +132,32 @@ function expenseForm(p) {
         rec.details = (v.details || (c.key === 'maint' ? `${rec.part} - ${rec.incName}` : '-')).slice(0, 300);
       }
       rec.amount = amount;
+      rec.payFrom = PAY_FROM.some(x => x[0] === v.payFrom) ? v.payFrom : 'custody';
+      if (rec.payFrom === 'bank_transfer') {
+        const fee = num(v.fee);
+        if (fee < 0) return 'رسوم التحويل غير صحيحة.';
+        if (fee > 0) rec.fee = fee;
+      }
+      rememberPayFrom(rec.payFrom);
       const label = c.key === 'feed' ? `${c.label} - ${rec.feedType}` : c.key === 'maint' ? `${rec.part} (${rec.incName})` : c.label;
       if (p.replaces) voidMoney('expenses', p.replaces, 'استُبدل بتعديل');
-      const id = createMoney('expenses', rec, `🛒 ${p.replaces ? 'عدّل مصروفاً إلى' : 'مصروف'} (${label}): ${amount} ريال`);
-      toast(`✅ ${label}: ${amount} ريال`, p.replaces ? {} : { undo: () => voidMoney('expenses', id, 'تراجع فوري', `تراجع عن مصروف ${label}`) });
+      const src = { bank_transfer: 'تحويل من حساب المشروع', bank_card: 'بطاقة المشروع', custody: 'من نقد المبيعات' }[rec.payFrom];
+      const id = createMoney('expenses', rec, `🛒 ${p.replaces ? 'عدّل مصروفاً إلى' : 'مصروف'} (${label}): ${amount} ريال - ${src}${rec.fee ? ` + رسوم ${rec.fee}` : ''}`);
+      toast(`✅ ${label}: ${amount} ريال (${src})`, p.replaces ? {} : { undo: () => voidMoney('expenses', id, 'تراجع فوري', `تراجع عن مصروف ${label}`) });
       if (!p.replaces) setTimeout(() => offerWhatsApp('إرسال إشعار المصروف للمجموعة؟',
-        `🛒 *إشعار مشتريات*\n📅 ${v.date}\n👤 بواسطة: ${myName()}\n📌 ${label}\n📝 ${rec.details}\n💸 *${amount} ريال*`), 100);
+        `🛒 *إشعار مشتريات*\n📅 ${v.date}\n👤 بواسطة: ${myName()}\n📌 ${label}\n📝 ${rec.details}\n💸 *${amount} ريال*\n💳 ${src}${rec.fee ? ` (+ رسوم ${rec.fee})` : ''}`), 100);
     }
   });
-  update(readFormValues([{ id: 'cat' }, { id: 'part' }, { id: 'bags', type: 'number' }, { id: 'bagPrice', type: 'number' }]));
+  update(readFormValues([{ id: 'cat' }, { id: 'part' }, { id: 'payFrom' }, { id: 'bags', type: 'number' }, { id: 'bagPrice', type: 'number' }]));
 }
 
 // ---------- حساب التكاليف ----------
 function costBreakdown(expenses) {
   const list = expenses || live(S.expenses);
-  const total = list.reduce((s, e) => s + num(e.amount), 0);
+  const fees = expenses ? list.reduce((s, e) => s + num(e.fee), 0) : totalFees();
+  const total = list.reduce((s, e) => s + num(e.amount), 0) + fees;
   const byCat = {}; EXP_CATS.forEach(c => { byCat[c.key] = 0; });
+  byCat.fees = fees;
   const feed = {}, maintInc = {}, maintPart = {};
   list.forEach(e => {
     const c = expenseCat(e);
