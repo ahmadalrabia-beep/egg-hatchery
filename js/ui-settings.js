@@ -44,6 +44,11 @@ function renderSettings() {
   ${getCatalogSettingsHtml()}
 
   <div class="card">
+    <div class="card-title"><span>🏧 رسوم التحويل البنكي</span><button class="btn btn-blue btn-xs" onclick="setTransferFee()">تعديل</button></div>
+    <p class="small">${fmtMoney(transferFee())} لكل تحويل — تُكتب تلقائياً عند الشراء بالتحويل من حساب المشروع وعند الإيداع.</p>
+  </div>
+
+  <div class="card">
     <div class="card-title"><span>📞 دليل العملاء والموردين</span><button class="btn btn-blue btn-sm" onclick="addContactItem()">+ إضافة</button></div>
     ${vals(S.contacts).map(c => { const ph = String(c.phone || '').replace(/[^\d]/g, ''); return `<div class="money-row"><div><strong>${esc(c.name)}</strong> <span class="badge">${esc(c.role)}</span><br><span class="tiny muted">${esc(ph)}</span></div>
       <div class="btn-row"><a class="btn btn-primary btn-xs link-btn" href="tel:${esc(ph)}">📞</a><button class="btn btn-blue btn-xs" onclick="openWhatsApp('', ${jsArg(ph)})">💬</button><button class="btn btn-danger btn-xs" onclick="deleteContactItem(${jsArg(c.id)})">حذف</button></div></div>`; }).join('') || '<p class="muted small">لا توجد أرقام بعد.</p>'}
@@ -288,7 +293,7 @@ function closeSeason() {
       const today = getTodayStr();
       const u = {};
       u['seasons/' + oldId] = { name: oldName, start: S.meta.seasonStart, end: today, totalSales: sales, totalExpenses: exp, netProfit: sales - exp, ...seasonCostSummary(), closedBy: S.me.uid, closedAt: Date.now() };
-      u['meta/seasonId'] = newSeason; u['meta/seasonName'] = v.newName; u['meta/seasonStart'] = today; u['meta/bankOpeningBalance'] = bankBalance();
+      u['meta/seasonId'] = newSeason; u['meta/seasonName'] = v.newName; u['meta/seasonStart'] = today; u['meta/bankOpeningBalance'] = bankBalance(); u['meta/bankOpeningDate'] = today; u['meta/bankOpeningSetAt'] = Date.now();
       balances.forEach(p => {
         u['adjustments/' + newId('adjustments')] = { partnerUid: p.uid, partnerName: p.name.slice(0, 80), amount: p.bal, note: `رصيد مرحّل من ${oldName}`.slice(0, 200), seasonId: newSeason, date: today, by: S.me.uid, byName: myName(), at: TS };
       });

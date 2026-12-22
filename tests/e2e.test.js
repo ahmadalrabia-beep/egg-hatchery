@@ -99,11 +99,12 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   // a purchase recorded the old way (free-text category, before this update)
   await A.evaluate(() => createMoney('expenses', { category: 'علف', details: '-', amount: 100 }, 'مصروف قديم'));
   await A.waitForTimeout(300);
-  ok((await text(A, '#archiveList')).includes('له من الصندوق: 100'), 'owner expense shows as owed to owner');
+  ok((await text(A, '#archiveList')).includes('له على المشروع: 100'), 'owner expense paid personally shows as owed to owner');
 
   // ===== Feed purchase: type + bags + bag price =====
   await A.click('text=🛒 شراء');
   ok(await A.locator('#mf_feedType').isVisible() && !(await A.locator('#mf_amount').isVisible()), 'feed is the default category: type/bags shown, amount hidden');
+  ok((await A.inputValue('#mf_payFrom')) === 'bank_transfer' && (await A.inputValue('#mf_fee')) === '0.58', 'owner defaults to bank transfer with 0.58 fee');
   await A.selectOption('#mf_feedType', { label: 'لاحم (للتربية)' });
   await A.fill('#mf_bags', '10');
   await A.fill('#mf_bagPrice', '52');
@@ -129,6 +130,7 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   ok(costs.includes('أعلاف') && costs.includes('14 كيس'), 'cost report: feed bags counted (14)');
   ok(costs.includes('لاحم (للتربية)') && costs.includes('520') && costs.includes('مجروش (للصيصان)') && costs.includes('240'), 'cost report: per feed type');
   ok(costs.includes('مروحة') && costs.includes('75'), 'cost report: maintenance by part');
+  ok(costs.includes('رسوم تحويل بنكية') && costs.includes('1.74'), 'cost report: transfer fees (3 × 0.58)');
   ok(costs.includes('860'), 'old free-text "علف" purchase counted under feed (760 + 100)');
 
   // ===== Add a new feed type from settings =====
@@ -168,7 +170,7 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   await submitModal(B);
   await noWhatsApp(B);
   await A.waitForTimeout(400);
-  ok((await text(A, '#archiveList')).includes('عليه للبنك: 50'), 'owner sees partner sale instantly (no reload)');
+  ok((await text(A, '#archiveList')).includes('بيده للمشروع: 50'), 'owner sees partner sale instantly (no reload)');
   ok((await text(A, '#recentLogsList')).includes('بيع'), 'owner sees partner action in activity log');
   ok((await A.evaluate(() => window.__beeps)) >= 1, 'owner is alerted while the app is in the background');
   ok(!(await A.evaluate(() => window.__xss)) && !(await B.evaluate(() => window.__xss)), 'malicious name is not executed');
@@ -186,7 +188,57 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   await A.fill('#mf_reason', 'تجربة');
   await submitModal(A);
   await B.waitForTimeout(300);
-  ok(!(await text(B, '#archiveList')).includes('عليه للبنك: 50'), 'voided sale removed from balances on partner screen');
+  ok(!(await text(B, '#archiveList')).includes('بيده للمشروع: 50'), 'voided sale removed from balances on partner screen');
+
+  // ===== Bank flow: opening balance, backdated purchase, partner cash, deposit with fee =====
+  await A.click('text=🏦 الرصيد الافتتاحي');
+  await A.fill('#mf_v', '5000');
+  await submitModal(A);
+  await A.waitForTimeout(200);
+  ok((await text(A, '#archiveList')).includes('البنك: 5,000'), 'opening bank balance set (earlier same-day purchases are inside it)');
+  await A.click('text=🛒 شراء');
+  await A.selectOption('#mf_cat', 'other');
+  await A.fill('#mf_details', 'نشارة');
+  await A.fill('#mf_amount', '300');
+  await submitModal(A); await noWhatsApp(A);
+  ok((await text(A, '#archiveList')).includes('البنك: 4,699.42'), 'bank transfer purchase deducts amount + 0.58 fee');
+  await A.click('text=🛒 شراء');
+  await A.selectOption('#mf_feedType', { label: 'بياض (للأمهات)' });
+  await A.fill('#mf_bags', '20');
+  await A.fill('#mf_bagPrice', '50');
+  await A.fill('#mf_date', daysAgo(5));
+  await submitModal(A); await noWhatsApp(A);
+  ok((await text(A, '#archiveList')).includes('البنك: 4,699.42') && (await text(A, '.cost-card')).includes('بياض (للأمهات)'), 'backdated purchase counted in costs but not deducted from bank twice');
+  // partner: sale received by transfer, purchase from his cash, deposit with fee
+  await B.click('text=💵 بيع');
+  await B.fill('#mf_bird', 'بط'); await B.fill('#mf_qty', '20'); await B.fill('#mf_price', '10');
+  await B.selectOption('#mf_recv', 'transfer');
+  await submitModal(B); await noWhatsApp(B);
+  await B.click('text=🛒 شراء');
+  await B.selectOption('#mf_cat', 'meds'); await B.fill('#mf_amount', '50');
+  ok((await B.inputValue('#mf_payFrom')) === 'custody', 'partner holding sales cash defaults to paying from it');
+  await submitModal(B); await noWhatsApp(B);
+  await B.click('text=💰 إيداع في البنك');
+  await B.fill('#mf_amount', '100');
+  ok((await B.inputValue('#mf_fee')) === '0.58', 'deposit form pre-fills the 0.58 fee');
+  await submitModal(B); await noWhatsApp(B);
+  await A.waitForTimeout(400);
+  const fin = await text(A, '#archiveList');
+  ok(fin.includes('بيده للمشروع: 49.42'), 'partner holds 200 − 50 − 100 − 0.58 = 49.42');
+  ok(fin.includes('البنك: 4,799.42'), 'bank increased by the 100 deposit');
+  // statements + reconciliation
+  await A.click('text=🏦 كشف البنك');
+  await A.fill('#realBal', '4799.42');
+  ok((await text(A, '#reconcileOut')).includes('مطابق'), 'bank reconciliation matches');
+  await A.fill('#realBal', '4790');
+  ok((await text(A, '#reconcileOut')).includes('9.42'), 'reconciliation shows the difference');
+  ok((await text(A, '#modal')).includes('قبل الرصيد الافتتاحي'), 'statement marks movements included in the opening balance');
+  await A.waitForTimeout(600); await A.screenshot({ path: SHOTS + '/09-bank-statement.png' }); await A.locator('#modal .modal-box').evaluate(e => e.scrollTop = 400); await A.waitForTimeout(300); await A.screenshot({ path: SHOTS + '/10-bank-statement-rows.png' });
+  await A.click('.modal-x');
+  await A.locator('.row-between', { hasText: 'علي' }).locator('button[title="كشف"]').click();
+  const cs = await text(A, '#modal');
+  ok(cs.includes('تحويل لحسابه') && cs.includes('رسوم تحويل الإيداع') && cs.includes('49.42'), 'custody statement lists sale, purchase, deposit and fee');
+  await A.click('.modal-x');
 
   // ===== Hatch a 21-day batch, then over-sell is blocked =====
   await A.click('#nav-add');
@@ -226,10 +278,10 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   ok((await text(A, '#seasonLabel')) === 'موسم الاختبار', 'new season started');
   await A.click('#nav-archive');
   const rec = await text(A, '#archiveList');
-  ok(rec.includes('له من الصندوق: 935') && rec.includes('مرحّل من'), 'balances and unsold chicks carried to new season');
+  ok(rec.includes('له على المشروع: 100') && rec.includes('بيده للمشروع: 49.42') && rec.includes('مرحّل من'), 'balances and unsold chicks carried to new season');
   const season = await A.evaluate(() => Object.values(S.seasons)[0]);
-  ok(season.costByCat && season.costByCat.feed === 860 && season.costByCat.maint === 75, 'closed season keeps feed and maintenance totals');
-  ok(await A.evaluate(() => getPastSeasonsHtml().includes('أعلاف 860')), 'past season shows feed cost');
+  ok(season.costByCat && season.costByCat.feed === 1860 && season.costByCat.maint === 75, 'closed season keeps feed and maintenance totals');
+  ok(await A.evaluate(() => getPastSeasonsHtml().includes('أعلاف 1,860')), 'past season shows feed cost');
 
   // ===== Removing partner revokes access live =====
   await A.click('#nav-settings');
