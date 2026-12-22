@@ -37,7 +37,7 @@ function renderTasks() {
 
   const vac = getVaccinationTasksHtml();
   const body = (count === 0 && !vac) ? '<div class="card empty">🎉 لا توجد مهام رش أو نقل أو تحصين متبقية اليوم!</div>' : vac + html;
-  document.getElementById('tasksList').innerHTML = getActiveFaultsHtml() + getHatcherForecastHtml() + getDailyChecksHtml() + body;
+  document.getElementById('tasksList').innerHTML = (typeof getNotifyCardHtml === 'function' ? getNotifyCardHtml() : '') + getActiveFaultsHtml() + getHatcherForecastHtml() + getDailyChecksHtml() + body;
 
   document.getElementById('recentLogsList').innerHTML = S.logs.length === 0
     ? '<p class="muted small">لا توجد نشاطات بعد.</p>'
