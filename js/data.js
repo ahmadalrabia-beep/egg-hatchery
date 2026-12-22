@@ -288,6 +288,11 @@ function startAuth() {
 
 function onDataReady() {
   showScreen('app');
+  // تسجيل الدخول في السجل مرة في اليوم لكل جهاز (حتى يعرف الشركاء من فتح البرنامج)
+  try {
+    const k = 'eh_login_' + S.me.uid, today = getTodayStr();
+    if (localStorage.getItem(k) !== today) { localStorage.setItem(k, today); logAction('👋 فتح البرنامج'); }
+  } catch (e) { /* */ }
   setTimeout(ensureCatalog, 1500);
   renderAll();
   setTimeout(runDailyBackup, 4000);

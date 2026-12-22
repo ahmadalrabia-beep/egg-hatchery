@@ -58,6 +58,7 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   await A.waitForTimeout(500);
   ok((await text(A, '#seasonLabel')).includes('موسم'), 'owner signs in; first season created');
   ok((await A.locator('#batchBird option').count()) === 5, 'default birds created');
+  ok((await text(A, '#tasksList')).includes('فعّل الإشعارات'), 'card asks to enable notifications');
   await A.screenshot({ path: SHOTS + '/02-tasks-empty.png' });
 
   // ===== Add a batch 18 days ago (move task due) =====
@@ -173,6 +174,8 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   ok((await text(A, '#archiveList')).includes('بيده للمشروع: 50'), 'owner sees partner sale instantly (no reload)');
   ok((await text(A, '#recentLogsList')).includes('بيع'), 'owner sees partner action in activity log');
   ok((await A.evaluate(() => window.__beeps)) >= 1, 'owner is alerted while the app is in the background');
+  ok((await A.locator('#activityBanner').innerText()).includes('بيع'), 'in-app banner shows the partner action itself');
+  ok((await text(A, '#recentLogsList')).includes('فتح البرنامج'), 'partner opening the app appears in the activity log');
   ok(!(await A.evaluate(() => window.__xss)) && !(await B.evaluate(() => window.__xss)), 'malicious name is not executed');
 
   // ===== Tampering from partner console =====

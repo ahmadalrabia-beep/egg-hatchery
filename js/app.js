@@ -74,26 +74,69 @@ function notifyNewActivity() {
   lastSeenLogId = latest.id;
   if (!fresh.length) return;
   playAlertBeep('partner');
-  sendSystemNotification(fresh.length === 1 ? 'تحديث من ' + fresh[0].name : `${fresh.length} تحديثات من الشركاء`, fresh.map(l => `${l.name}: ${l.action}`).join('\n'));
+  showActivityBanner(fresh);
+  sendSystemNotification(fresh.length === 1 ? '🔔 ' + fresh[0].name : `🔔 ${fresh.length} عمليات من الشركاء`, fresh.map(l => `${l.name}: ${l.action}`).join('\n'));
 }
+
+// شريط تنبيه داخل البرنامج يعرض العملية نفسها
+let bannerTimer = null;
+function showActivityBanner(list) {
+  const el = document.getElementById('activityBanner');
+  if (!el) return;
+  el.innerHTML = list.slice(0, 3).map(l => `<div><strong>${esc(l.name)}:</strong> ${esc(l.action)}</div>`).join('') + (list.length > 3 ? `<div class="tiny">+${list.length - 3} أخرى</div>` : '');
+  el.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => el.classList.remove('show'), 8000);
+}
+
+// الصوت: المتصفح لا يسمح بتشغيله قبل أول لمسة، فنجهّزه عند أول لمسة ونعيد استخدامه
+let audioCtx = null;
+function getAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => getAudio(), { once: true, passive: true }));
 
 function playAlertBeep(type = 'task') {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
-    const ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain();
+    const ctx = getAudio(); if (!ctx) return;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.connect(gain); gain.connect(ctx.destination);
     const t = ctx.currentTime;
-    if (type === 'partner') { osc.frequency.setValueAtTime(600, t); osc.frequency.setValueAtTime(800, t + 0.15); }
+    if (type === 'partner') { osc.frequency.setValueAtTime(660, t); osc.frequency.setValueAtTime(880, t + 0.15); osc.frequency.setValueAtTime(990, t + 0.3); }
     else { osc.frequency.setValueAtTime(880, t); osc.frequency.setValueAtTime(1100, t + 0.2); osc.frequency.setValueAtTime(880, t + 0.4); }
-    gain.gain.setValueAtTime(0.3, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.6);
-    osc.start(t); osc.stop(t + 0.6);
-  } catch (e) { /* المتصفح يمنع الصوت قبل أول لمسة */ }
+    gain.gain.setValueAtTime(0.35, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.7);
+    osc.start(t); osc.stop(t + 0.7);
+  } catch (e) { /* */ }
+  try { navigator.vibrate?.(type === 'partner' ? [120, 60, 120] : 200); } catch (e) { /* */ }
 }
 function sendSystemNotification(title, body) {
-  if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible' && document.hasFocus()) return;
-  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'egg-hatchery', renotify: true })).catch(() => {});
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible' && document.hasFocus()) return;   // البرنامج أمامك: يكفي الشريط والصوت
+  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'egg-hatchery-' + Date.now(), vibrate: [120, 60, 120], lang: 'ar', dir: 'rtl' })).catch(() => {});
 }
+
+// بطاقة تفعيل الإشعارات (تظهر حتى يقرر المستخدم)
+function getNotifyCardHtml() {
+  if (!('Notification' in window)) return '';
+  if (Notification.permission === 'granted') return '';
+  if (Notification.permission === 'denied') return `<div class="card warn-card small">🔕 الإشعارات محظورة لهذا البرنامج. فعّلها من إعدادات الجوال ← التطبيقات ← Chrome (أو البرنامج) ← الإشعارات.</div>`;
+  return `<div class="card warn-card"><div class="row-between" style="border:0"><span class="small">🔔 فعّل الإشعارات لتصلك عمليات الشركاء فوراً</span><button class="btn btn-primary btn-sm" style="width:auto" onclick="enableNotifications()">تفعيل</button></div></div>`;
+}
+function enableNotifications() {
+  getAudio();
+  Notification.requestPermission().then(p => {
+    renderAll();
+    if (p === 'granted') { toast('✅ تم تفعيل الإشعارات'); playAlertBeep('partner'); }
+    else toast('لم تُفعَّل الإشعارات.', { error: true });
+  });
+}
+
 function testNotificationsAndSound() {
+  getAudio();
   playAlertBeep('task');
   if (!('Notification' in window)) return toast('هذا المتصفح لا يدعم الإشعارات.');
   Notification.requestPermission().then(p => {
