@@ -41,6 +41,8 @@ function renderSettings() {
       <div class="btn-row"><button class="btn btn-blue btn-xs" onclick="birdForm(${jsArg(b.id)})">تعديل</button><button class="btn btn-danger btn-xs" onclick="deleteBird(${jsArg(b.id)})">حذف</button></div></div>`).join('')}
   </div>
 
+  ${typeof getPushSettingsHtml === 'function' ? getPushSettingsHtml() : ''}
+
   ${getCatalogSettingsHtml()}
 
   <div class="card">

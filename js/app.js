@@ -75,7 +75,9 @@ function notifyNewActivity() {
   if (!fresh.length) return;
   playAlertBeep('partner');
   showActivityBanner(fresh);
-  sendSystemNotification(fresh.length === 1 ? '🔔 ' + fresh[0].name : `🔔 ${fresh.length} عمليات من الشركاء`, fresh.map(l => `${l.name}: ${l.action}`).join('\n'));
+  // خادم الإشعارات يرسل نفس الإشعار بنفس الوسم، فيحل أحدهما محل الآخر ولا يتكرر
+  if (fresh.length === 1) sendSystemNotification('🔔 ' + fresh[0].name, fresh[0].action, 'eh-log-' + fresh[0].id);
+  else sendSystemNotification(`🔔 ${fresh.length} عمليات من الشركاء`, fresh.map(l => `${l.name}: ${l.action}`).join('\n'), 'eh-log-' + fresh[0].id);
 }
 
 // شريط تنبيه داخل البرنامج يعرض العملية نفسها
@@ -113,10 +115,10 @@ function playAlertBeep(type = 'task') {
   } catch (e) { /* */ }
   try { navigator.vibrate?.(type === 'partner' ? [120, 60, 120] : 200); } catch (e) { /* */ }
 }
-function sendSystemNotification(title, body) {
+function sendSystemNotification(title, body, tag) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   if (document.visibilityState === 'visible' && document.hasFocus()) return;   // البرنامج أمامك: يكفي الشريط والصوت
-  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'egg-hatchery-' + Date.now(), vibrate: [120, 60, 120], lang: 'ar', dir: 'rtl' })).catch(() => {});
+  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: tag || 'egg-hatchery-' + Date.now(), vibrate: [120, 60, 120], lang: 'ar', dir: 'rtl' })).catch(() => {});
 }
 
 // بطاقة تفعيل الإشعارات (تظهر حتى يقرر المستخدم)
@@ -130,7 +132,7 @@ function enableNotifications() {
   getAudio();
   Notification.requestPermission().then(p => {
     renderAll();
-    if (p === 'granted') { toast('✅ تم تفعيل الإشعارات'); playAlertBeep('partner'); }
+    if (p === 'granted') { toast('✅ تم تفعيل الإشعارات'); playAlertBeep('partner'); if (typeof subscribePush === 'function') subscribePush(); }
     else toast('لم تُفعَّل الإشعارات.', { error: true });
   });
 }

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'egg-hatchery-v27';
+const CACHE_NAME = 'egg-hatchery-v28';
 const BASE = '/egg-hatchery/';
 const ASSETS = [
   '', 'index.html', 'style.css', 'firebase-config.js', 'manifest.json', 'icon.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
-  'js/core.js', 'js/data.js', 'js/ui-tasks.js', 'js/ui-incubators.js', 'js/costs.js', 'js/ui-records.js', 'js/statements.js', 'js/ui-settings.js', 'js/app.js'
+  'js/core.js', 'js/data.js', 'js/ui-tasks.js', 'js/ui-incubators.js', 'js/costs.js', 'js/ui-records.js', 'js/statements.js', 'js/push.js', 'js/ui-settings.js', 'js/app.js'
 ].map(f => BASE + f);
 const SDK = [
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
@@ -40,6 +40,20 @@ self.addEventListener('fetch', event => {
     );
   }
   // كل ما عدا ذلك (تسجيل الدخول، قاعدة البيانات) يمر مباشرة دون تدخل
+});
+
+// إشعار من خادم الإشعارات (يصل والبرنامج مغلق)
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: '🔔 المفقس', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    // البرنامج مفتوح أمام المستخدم: الشريط والصوت داخله يكفيان
+    if (list.some(c => c.focused && c.visibilityState === 'visible')) return;
+    return self.registration.showNotification(d.title || '🔔 المفقس', {
+      body: d.body || '', tag: d.tag || 'eh-push', icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/icon-192.png',
+      vibrate: [120, 60, 120], dir: 'rtl', lang: 'ar', data: { url: d.url || BASE }
+    });
+  }));
 });
 
 self.addEventListener('notificationclick', event => {

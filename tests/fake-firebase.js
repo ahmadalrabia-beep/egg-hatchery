@@ -24,7 +24,7 @@
   function GoogleAuthProvider() { this.setCustomParameters = () => {}; }
   GoogleAuthProvider.credential = idToken => ({ providerId: 'google.com', idToken });
   const authObj = {
-    get currentUser() { return currentUser; },
+    get currentUser() { return currentUser ? { ...currentUser, getIdToken: () => Promise.resolve('fake-id-token-' + currentUser.uid) } : null; },
     onAuthStateChanged(cb) { authListeners.push(cb); setTimeout(() => cb(currentUser), 0); return () => {}; },
     signInWithPopup() {
       const u = JSON.parse(sessionStorage.getItem('fake_next_user') || 'null');
