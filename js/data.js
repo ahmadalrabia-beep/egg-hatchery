@@ -72,28 +72,73 @@ function loadCache(uid) {
 }
 
 // ---------- الدخول بحساب Google ----------
+/*
+  الطريقة الأساسية: زر Google الرسمي (Google Identity Services) يعمل على نفس موقع البرنامج،
+  فلا يحتاج صفحة firebaseapp.com الخارجية التي تفشل في التطبيق المثبت وفي بعض المتصفحات.
+  نأخذ منه رمز الهوية ثم ندخل به إلى Firebase.
+  الطريقة الاحتياطية: نافذة Firebase المنبثقة (تعمل في المتصفح العادي على الكمبيوتر غالباً).
+*/
+function setupGoogleButton() {
+  const holder = document.getElementById('gisButton');
+  const fallback = document.getElementById('fallbackLogin');
+  const showFallback = () => { if (holder) holder.style.display = 'none'; if (fallback) fallback.classList.add('primary'); };
+  const clientId = typeof GOOGLE_CLIENT_ID === 'string' && !/PASTE_/.test(GOOGLE_CLIENT_ID) ? GOOGLE_CLIENT_ID : '';
+  if (!clientId || !holder) return showFallback();
+  if (holder.dataset.ready) return;
+  const draw = () => {
+    try {
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: onGoogleCredential,
+        ux_mode: 'popup',
+        use_fedcm_for_button: true,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        context: 'signin'
+      });
+      google.accounts.id.renderButton(holder, { type: 'standard', theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ar', width: Math.min(300, holder.clientWidth || 300) });
+      holder.dataset.ready = '1';
+    } catch (e) { console.error(e); showFallback(); }
+  };
+  if (window.google && google.accounts && google.accounts.id) return draw();
+  const sc = document.createElement('script');
+  sc.src = 'https://accounts.google.com/gsi/client';
+  sc.async = true;
+  sc.onload = draw;
+  sc.onerror = showFallback;
+  document.head.appendChild(sc);
+}
+async function onGoogleCredential(resp) {
+  if (!resp || !resp.credential) return showLoginError('لم يكتمل تسجيل الدخول. حاول مرة أخرى.');
+  try {
+    await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(resp.credential));
+  } catch (e) {
+    console.error(e);
+    showLoginError(authErrorText(e));
+  }
+}
+// الطريقة الاحتياطية
 async function signInWithGoogle() {
   const provider = new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
     await auth.signInWithPopup(provider);
   } catch (e) {
-    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) {
-      await auth.signInWithRedirect(provider);
-    } else if (e.code !== 'auth/popup-closed-by-user') {
-      showLoginError(authErrorText(e));
-    }
+    if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+    showLoginError(e.code === 'auth/popup-blocked' ? 'المتصفح منع نافذة الدخول. استخدم زر Google الأزرق بالأعلى.' : authErrorText(e));
   }
 }
 function authErrorText(e) {
   if (e.code === 'auth/unauthorized-domain') return 'هذا الموقع غير مضاف في "Authorized domains" في إعدادات Firebase Authentication.';
   if (e.code === 'auth/network-request-failed') return 'تعذر الاتصال بالإنترنت.';
+  if (e.code === 'auth/invalid-credential') return 'رفض Firebase رمز الدخول. تأكد أن معرّف العميل (GOOGLE_CLIENT_ID) من نفس مشروع Firebase.';
   return 'تعذر تسجيل الدخول: ' + (e.message || e.code);
 }
 async function signOutUser() {
   if (!(await confirmDialog('هل تريد تسجيل الخروج من هذا الجهاز؟', { okLabel: 'خروج' }))) return;
   if (S.me) localStorage.removeItem('eh_cache_' + S.me.uid);
   detachAll();
+  try { window.google?.accounts?.id?.disableAutoSelect(); } catch (e) { /* */ }
   await auth.signOut();
   location.reload();
 }
@@ -192,7 +237,6 @@ function handleLostAccess() {
 
 // ---------- مراقبة حالة الدخول ----------
 function startAuth() {
-  auth.getRedirectResult().catch(e => showLoginError(authErrorText(e)));
   auth.onAuthStateChanged(async user => {
     if (!user) { S.me = null; showScreen('login'); return; }
     const key = emailKey(user.email);

@@ -8,10 +8,28 @@ function showScreen(name) {
     if (el) el.style.display = s === name ? (s === 'app' ? 'block' : 'flex') : 'none';
   });
   if (name === 'denied' && S.me) document.getElementById('deniedEmail').textContent = S.me.email;
+  if (name === 'login') {
+    const app = inAppBrowserName(), warn = document.getElementById('inAppWarn');
+    if (app && warn) {
+      warn.textContent = `أنت تفتح البرنامج من داخل ${app}، ودخول Google لا يعمل هنا. اضغط ⋮ أعلى الشاشة ثم "فتح في Chrome"، أو انسخ الرابط والصقه في Chrome.`;
+      warn.style.display = 'block';
+    }
+    setupGoogleButton();
+  }
 }
 function showLoginError(msg) {
   showScreen('login');
   document.getElementById('loginError').textContent = msg;
+}
+// تنبيه عند فتح الرابط من داخل واتساب أو تطبيق آخر (متصفحاتها الداخلية لا تدعم دخول Google)
+function inAppBrowserName() {
+  const ua = navigator.userAgent || '';
+  if (/WhatsApp/i.test(ua)) return 'واتساب';
+  if (/Instagram/i.test(ua)) return 'إنستغرام';
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'فيسبوك';
+  if (/Snapchat/i.test(ua)) return 'سناب شات';
+  if (/; wv\)/.test(ua)) return 'تطبيق آخر';
+  return '';
 }
 
 let currentTab = 'tasks';

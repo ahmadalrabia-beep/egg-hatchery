@@ -9,3 +9,8 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '1061784112631',
   appId: '1:1061784112631:web:dd6f0347faaddac1ea32f2'
 };
+
+// معرّف عميل Google للويب (من: Google Cloud Console ← APIs & Services ← Credentials ← OAuth 2.0 Client IDs
+// ← "Web client (auto created by Google Service)"). يجب إضافة https://ahmadalrabia-beep.github.io
+// في "Authorized JavaScript origins" لنفس المعرّف.
+const GOOGLE_CLIENT_ID = '1061784112631-bdq3qe9l692k90spfg9p8p6242n0h81o.apps.googleusercontent.com';

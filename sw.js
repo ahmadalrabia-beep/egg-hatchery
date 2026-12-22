@@ -1,4 +1,4 @@
-const CACHE_NAME = 'egg-hatchery-v23';
+const CACHE_NAME = 'egg-hatchery-v24';
 const BASE = '/egg-hatchery/';
 const ASSETS = [
   '', 'index.html', 'style.css', 'firebase-config.js', 'manifest.json', 'icon.svg',

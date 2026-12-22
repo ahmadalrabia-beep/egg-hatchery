@@ -7,7 +7,13 @@ const SHOTS = path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const fakeSdk = fs.readFileSync(path.join(__dirname, 'rules-eval.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
-const testConfig = `const FIREBASE_CONFIG = { apiKey: 'test', authDomain: 'x', databaseURL: 'x', projectId: 'x', appId: 'x', messagingSenderId: '1' };`;
+const testConfig = `const FIREBASE_CONFIG = { apiKey: 'test', authDomain: 'x', databaseURL: 'x', projectId: 'x', appId: 'x', messagingSenderId: '1' }; const GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';`;
+// Fake Google Identity Services: renders a button that returns the tab's next user as the credential
+const fakeGis = `window.google = { accounts: { id: {
+  initialize(cfg) { this._cb = cfg.callback; window.__gisCfg = cfg; },
+  renderButton(el) { const b = document.createElement('button'); b.id = 'fakeGis'; b.textContent = 'Sign in with Google'; b.onclick = () => this._cb({ credential: sessionStorage.getItem('fake_next_user') }); el.appendChild(b); },
+  disableAutoSelect() {}
+} } };`;
 const USERS = {
   owner: { uid: 'u_owner', email: 'owner@gmail.com', displayName: 'أحمد', photoURL: '' },
   partner: { uid: 'u_partner', email: 'ali@gmail.com', displayName: '<img src=x onerror="window.__xss=1">علي', photoURL: '' },
@@ -22,6 +28,7 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   await ctx.route('https://www.gstatic.com/**', r => r.fulfill({ contentType: 'application/javascript', body: r.request().url().includes('app-compat') ? fakeSdk : '' }));
+  await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'application/javascript', body: fakeGis }));
   await ctx.route('**/firebase-config.js', r => r.fulfill({ contentType: 'application/javascript', body: testConfig }));
   await ctx.addInitScript(() => { localStorage.setItem('fake_owner', 'owner@gmail.com'); });
   const errors = [];
@@ -42,8 +49,11 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   // ===== Owner: first sign-in creates the database =====
   const A = await openAs('owner');
   await A.waitForSelector('#screen-login', { state: 'visible' });
+  await A.waitForSelector('#fakeGis');
+  ok(await A.evaluate(() => window.__gisCfg && window.__gisCfg.client_id === GOOGLE_CLIENT_ID && window.__gisCfg.use_fedcm_for_button === true), 'official Google button initialised with the client ID');
+  ok(!(await A.locator('#inAppWarn').isVisible()), 'no in-app-browser warning in a normal browser');
   await A.screenshot({ path: SHOTS + '/01-login.png' });
-  await A.click('.btn-google');
+  await A.click('#fakeGis');
   await A.waitForSelector('#screen-app', { state: 'visible', timeout: 8000 });
   await A.waitForTimeout(500);
   ok((await text(A, '#seasonLabel')).includes('موسم'), 'owner signs in; first season created');
@@ -201,6 +211,21 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   await A.screenshot({ path: SHOTS + '/06-tasks.png', fullPage: true });
   await A.click('#nav-incubators');
   await A.screenshot({ path: SHOTS + '/07-incubators.png', fullPage: true });
+
+  // ===== Opened from inside WhatsApp, and Google script unavailable =====
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S911B; wv) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 WhatsApp/2.24' });
+  await ctx2.route('https://www.gstatic.com/**', r => r.fulfill({ contentType: 'application/javascript', body: r.request().url().includes('app-compat') ? fakeSdk : '' }));
+  await ctx2.route('https://accounts.google.com/**', r => r.abort());
+  await ctx2.route('**/firebase-config.js', r => r.fulfill({ contentType: 'application/javascript', body: testConfig }));
+  const W = await ctx2.newPage();
+  W.on('pageerror', e => errors.push('[whatsapp] ' + e.message));
+  await W.goto(BASE + 'index.html');
+  await W.waitForSelector('#screen-login', { state: 'visible' });
+  await W.waitForTimeout(500);
+  ok((await W.locator('#inAppWarn').innerText()).includes('واتساب'), 'warning shown when opened inside WhatsApp');
+  ok(await W.evaluate(() => document.getElementById('fallbackLogin').classList.contains('primary')), 'falls back to the Firebase button if Google script cannot load');
+  await W.screenshot({ path: SHOTS + '/08-whatsapp-login.png' });
+  await ctx2.close();
 
   const denied = await A.evaluate(() => window.__fakeLog);
   console.log('\nRule denials seen by owner page:', denied.length ? denied : 'none');
