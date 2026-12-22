@@ -22,6 +22,7 @@
     notifyAll();
   }
   function GoogleAuthProvider() { this.setCustomParameters = () => {}; }
+  GoogleAuthProvider.credential = idToken => ({ providerId: 'google.com', idToken });
   const authObj = {
     get currentUser() { return currentUser; },
     onAuthStateChanged(cb) { authListeners.push(cb); setTimeout(() => cb(currentUser), 0); return () => {}; },
@@ -31,6 +32,11 @@
       setUser(u); return Promise.resolve({ user: u });
     },
     signInWithRedirect() { return this.signInWithPopup(); },
+    signInWithCredential(cred) {
+      // the fake Google button hands over the user as a JSON "id token"
+      let u; try { u = JSON.parse(cred.idToken); } catch (e) { return Promise.reject({ code: 'auth/invalid-credential' }); }
+      setUser(u); return Promise.resolve({ user: u });
+    },
     getRedirectResult() { return Promise.resolve({ user: null }); },
     signOut() { setUser(null); return Promise.resolve(); },
     setPersistence() { return Promise.resolve(); }
