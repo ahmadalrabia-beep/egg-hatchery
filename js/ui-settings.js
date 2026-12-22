@@ -41,6 +41,8 @@ function renderSettings() {
       <div class="btn-row"><button class="btn btn-blue btn-xs" onclick="birdForm(${jsArg(b.id)})">تعديل</button><button class="btn btn-danger btn-xs" onclick="deleteBird(${jsArg(b.id)})">حذف</button></div></div>`).join('')}
   </div>
 
+  ${getCatalogSettingsHtml()}
+
   <div class="card">
     <div class="card-title"><span>📞 دليل العملاء والموردين</span><button class="btn btn-blue btn-sm" onclick="addContactItem()">+ إضافة</button></div>
     ${vals(S.contacts).map(c => { const ph = String(c.phone || '').replace(/[^\d]/g, ''); return `<div class="money-row"><div><strong>${esc(c.name)}</strong> <span class="badge">${esc(c.role)}</span><br><span class="tiny muted">${esc(ph)}</span></div>
@@ -247,7 +249,7 @@ function restoreFromFile() {
   };
   input.click();
 }
-const RESTORABLE = ['birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance'];
+const RESTORABLE = ['catalog', 'birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance'];
 async function restoreFromData(data, label) {
   if (!data || data.version !== 2 || typeof data.birds !== 'object' || typeof data.incubators !== 'object') return toast('ملف النسخة غير صالح لهذا الإصدار.', { error: true });
   closeModal();
@@ -285,7 +287,7 @@ function closeSeason() {
       const newSeason = newId('seasons');
       const today = getTodayStr();
       const u = {};
-      u['seasons/' + oldId] = { name: oldName, start: S.meta.seasonStart, end: today, totalSales: sales, totalExpenses: exp, netProfit: sales - exp, closedBy: S.me.uid, closedAt: Date.now() };
+      u['seasons/' + oldId] = { name: oldName, start: S.meta.seasonStart, end: today, totalSales: sales, totalExpenses: exp, netProfit: sales - exp, ...seasonCostSummary(), closedBy: S.me.uid, closedAt: Date.now() };
       u['meta/seasonId'] = newSeason; u['meta/seasonName'] = v.newName; u['meta/seasonStart'] = today; u['meta/bankOpeningBalance'] = bankBalance();
       balances.forEach(p => {
         u['adjustments/' + newId('adjustments')] = { partnerUid: p.uid, partnerName: p.name.slice(0, 80), amount: p.bal, note: `رصيد مرحّل من ${oldName}`.slice(0, 200), seasonId: newSeason, date: today, by: S.me.uid, byName: myName(), at: TS };

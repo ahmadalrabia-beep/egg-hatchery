@@ -175,6 +175,27 @@
         },
         "amount": {
           ".validate": "newData.isNumber() && (!data.exists() || newData.val() == data.val())"
+        },
+        "cat": {
+          ".validate": "newData.isString() && newData.val().matches(/^(feed|maint|eggs|meds|power|other)$/) && (!data.exists() || newData.val() == data.val())"
+        },
+        "feedType": {
+          ".validate": "newData.isString() && newData.val().length <= 80 && (!data.exists() || newData.val() == data.val())"
+        },
+        "bags": {
+          ".validate": "newData.isNumber() && (!data.exists() || newData.val() == data.val())"
+        },
+        "bagPrice": {
+          ".validate": "newData.isNumber() && (!data.exists() || newData.val() == data.val())"
+        },
+        "incubatorId": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && (!data.exists() || newData.val() == data.val())"
+        },
+        "incName": {
+          ".validate": "newData.isString() && newData.val().length <= 80 && (!data.exists() || newData.val() == data.val())"
+        },
+        "part": {
+          ".validate": "newData.isString() && newData.val().length <= 80 && (!data.exists() || newData.val() == data.val())"
         }
       }
     },
@@ -385,6 +406,10 @@
       ".indexOn": [
         "seasonId"
       ]
+    },
+    "catalog": {
+      ".read": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      ".write": "auth != null && auth.token.email_verified == true && root.child('members').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
     }
   }
 }

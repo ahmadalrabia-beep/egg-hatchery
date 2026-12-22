@@ -96,12 +96,52 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
 
   // ===== Expense by owner =====
   await A.click('#nav-archive');
+  // a purchase recorded the old way (free-text category, before this update)
+  await A.evaluate(() => createMoney('expenses', { category: 'علف', details: '-', amount: 100 }, 'مصروف قديم'));
+  await A.waitForTimeout(300);
+  ok((await text(A, '#archiveList')).includes('له من الصندوق: 100'), 'owner expense shows as owed to owner');
+
+  // ===== Feed purchase: type + bags + bag price =====
   await A.click('text=🛒 شراء');
-  await A.fill('#mf_category', 'علف');
-  await A.fill('#mf_amount', '100');
+  ok(await A.locator('#mf_feedType').isVisible() && !(await A.locator('#mf_amount').isVisible()), 'feed is the default category: type/bags shown, amount hidden');
+  await A.selectOption('#mf_feedType', { label: 'لاحم (للتربية)' });
+  await A.fill('#mf_bags', '10');
+  await A.fill('#mf_bagPrice', '52');
+  await A.locator('#mf_bagPrice').dispatchEvent('input');
+  ok((await A.locator('#mf_bagPrice_hint').innerText()).includes('520'), 'total is calculated from bags × price');
   await submitModal(A);
   await noWhatsApp(A);
-  ok((await text(A, '#archiveList')).includes('له من الصندوق: 100'), 'owner expense shows as owed to owner');
+  await A.click('text=🛒 شراء');
+  await A.selectOption('#mf_feedType', { label: 'مجروش (للصيصان)' });
+  await A.fill('#mf_bags', '4');
+  await A.fill('#mf_bagPrice', '60');
+  await submitModal(A);
+  await noWhatsApp(A);
+  // maintenance spare part
+  await A.click('text=🛒 شراء');
+  await A.selectOption('#mf_cat', 'maint');
+  ok(await A.locator('#mf_part').isVisible() && !(await A.locator('#mf_feedType').isVisible()), 'maintenance shows part/incubator fields');
+  await A.selectOption('#mf_part', { label: 'مروحة' });
+  await A.fill('#mf_amount', '75');
+  await submitModal(A);
+  await noWhatsApp(A);
+  await A.waitForTimeout(300); const costs = await text(A, '.cost-card');
+  ok(costs.includes('أعلاف') && costs.includes('14 كيس'), 'cost report: feed bags counted (14)');
+  ok(costs.includes('لاحم (للتربية)') && costs.includes('520') && costs.includes('مجروش (للصيصان)') && costs.includes('240'), 'cost report: per feed type');
+  ok(costs.includes('مروحة') && costs.includes('75'), 'cost report: maintenance by part');
+  ok(costs.includes('860'), 'old free-text "علف" purchase counted under feed (760 + 100)');
+
+  // ===== Add a new feed type from settings =====
+  await A.click('#nav-settings');
+  await A.locator('.card', { hasText: 'أنواع الأعلاف وقطع الغيار' }).locator('text=+ إضافة').first().click();
+  await A.fill('#mf_name', 'علف بادئ');
+  await submitModal(A);
+  await A.waitForTimeout(200);
+  await A.click('#nav-archive');
+  await A.click('text=🛒 شراء');
+  ok((await A.locator('#mf_feedType option').allInnerTexts()).includes('علف بادئ'), 'new feed type appears in the purchase form');
+  ok(await A.evaluate(() => expenseFeedType({ category: 'علف', details: '-' }) === 'غير محدد' && expenseFeedType({ category: 'علف لاحم', details: '' }) === 'لاحم (للتربية)'), 'old purchases matched to feed type by a distinctive word only');
+  await A.click('.modal-x');
 
   // ===== Outsider is refused =====
   const C = await openAs('outsider');
@@ -186,7 +226,10 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   ok((await text(A, '#seasonLabel')) === 'موسم الاختبار', 'new season started');
   await A.click('#nav-archive');
   const rec = await text(A, '#archiveList');
-  ok(rec.includes('له من الصندوق: 100') && rec.includes('مرحّل من'), 'balances and unsold chicks carried to new season');
+  ok(rec.includes('له من الصندوق: 935') && rec.includes('مرحّل من'), 'balances and unsold chicks carried to new season');
+  const season = await A.evaluate(() => Object.values(S.seasons)[0]);
+  ok(season.costByCat && season.costByCat.feed === 860 && season.costByCat.maint === 75, 'closed season keeps feed and maintenance totals');
+  ok(await A.evaluate(() => getPastSeasonsHtml().includes('أعلاف 860')), 'past season shows feed cost');
 
   // ===== Removing partner revokes access live =====
   await A.click('#nav-settings');

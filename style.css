@@ -400,3 +400,14 @@ details.nested { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(-
 #fallbackLogin.primary svg, #fallbackLogin.primary .fb-label-primary { display: inline; }
 #fallbackLogin.primary .fb-label { display: none; }
 .inapp-warn { background: #fff3e0; border: 1px solid #ffcc80; color: #8a4b00; border-radius: 10px; padding: 10px; margin-top: 14px; font-size: 0.85rem; line-height: 1.6; text-align: right; }
+
+/* تقرير التكاليف */
+.cost-row { margin: 6px 0; }
+.cost-bar { height: 10px; background: #eef2f1; border-radius: 6px; overflow: hidden; }
+.cost-bar i { display: block; height: 100%; border-radius: 6px; background: #94a3b8; }
+.cost-bar i.cat-feed { background: #c58b2a; }
+.cost-bar i.cat-maint { background: #546e7a; }
+.cost-bar i.cat-eggs { background: #e0b84f; }
+.cost-bar i.cat-meds { background: #8e5bb5; }
+.cost-bar i.cat-power { background: #1e88e5; }
+.section-sub { font-weight: 700; color: var(--primary); margin: 14px 0 6px; font-size: 0.9rem; }

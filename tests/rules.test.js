@@ -79,6 +79,12 @@ W(PARTNER, { 'sales/s1/voided': null }, false, 'cannot un-void');
 W(PARTNER, { 'sales/s1/voidReason': 'changed' }, false, 'cannot edit a voided record');
 W(OWNER, { 'expenses/e1': { category: 'علف', details: '-', amount: 100, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'member records expense');
 W(OWNER, { 'expenses/e1/amount': 1 }, false, 'cannot change expense amount');
+W(OWNER, { 'expenses/e2': { cat: 'feed', category: 'أعلاف', feedType: 'لاحم (للتربية)', bags: 10, bagPrice: 52, details: '-', amount: 520, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'feed purchase with type, bags and price');
+W(OWNER, { 'expenses/e3': { cat: 'maint', category: 'صيانة وقطع غيار', part: 'مروحة', incubatorId: 'i1', incName: 'فقاسة 1', details: '-', amount: 80, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'maintenance purchase with part and incubator');
+W(OWNER, { 'expenses/e4': { cat: 'gifts', category: 'x', details: '-', amount: 5, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, false, 'unknown expense category rejected');
+W(OWNER, { 'expenses/e2/bags': 1 }, false, 'cannot change number of bags after recording');
+W(PARTNER, { 'catalog/feedTypes/x': { name: 'علف جديد', order: 4 } }, true, 'member adds a feed type');
+W(OUT, { 'catalog/feedTypes/y': { name: 'x', order: 5 } }, false, 'stranger cannot change the lists');
 W(OWNER, { 'settlements/t1': { partnerUid: 'u_partner', partnerName: 'علي', amount: 50, note: '', seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'member records settlement for partner');
 W(OWNER, { 'settlements/t1/partnerUid': 'u_owner' }, false, 'cannot move settlement to another partner');
 

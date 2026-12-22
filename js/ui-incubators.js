@@ -249,18 +249,24 @@ function resolveIncubatorFault(incId) {
     hint: `العطل: ${inc.fault.issue}`,
     fields: [
       { id: 'notes', label: 'تفاصيل الإصلاح', value: inc.fault.issue, required: true },
-      { id: 'cost', label: 'تكلفة القطع والمواد (ريال)', type: 'number', min: 0, value: 0, hint: 'تُسجَّل كمصروف عليك إذا كانت أكبر من صفر' }
+      { id: 'cost', label: 'تكلفة القطع والمواد (ريال)', type: 'number', min: 0, value: 0, hint: 'تُسجَّل كمصروف صيانة عليك إذا كانت أكبر من صفر' },
+      { id: 'part', label: 'القطعة المستبدلة', type: 'select', value: catalogList('partTypes')[0]?.name, options: [...catalogList('partTypes').map(x => [x.name, x.name]), ['__other', 'أخرى…'], ['بدون قطع', 'بدون قطع (أجرة / إصلاح فقط)']],
+        onInput: v => toggleField('partOther', v.part === '__other') },
+      { id: 'partOther', label: 'اسم القطعة' }
     ],
     submitLabel: 'تسجيل الإصلاح',
     onSubmit: v => {
+      if (v.part === '__other' && !v.partOther) return 'اكتب اسم القطعة.';
       const cost = num(v.cost);
       if (cost < 0) return 'التكلفة غير صحيحة.';
       dbSet(`maintenance/${newId('maintenance')}`, { incubatorId: incId, incName: inc.name, issue: inc.fault.issue, notes: v.notes, cost, by: S.me.uid, date: getTodayStr(), at: Date.now() });
-      if (cost > 0) createMoney('expenses', { category: `صيانة (${inc.name})`.slice(0, 80), details: v.notes.slice(0, 300), amount: cost });
+      const part = (v.part === '__other' ? (v.partOther || 'غير محدد') : v.part).slice(0, 80);
+      if (cost > 0) createMoney('expenses', { cat: 'maint', category: 'صيانة وقطع غيار', part, incubatorId: incId, incName: inc.name.slice(0, 80), details: v.notes.slice(0, 300), amount: cost });
       dbRemove(`incubators/${incId}/fault`);
       logAction(`✅ صيانة ${inc.name} (${v.notes}) بتكلفة ${cost} ريال`);
       setTimeout(() => offerWhatsApp('تمت الصيانة. إشعار الشركاء بجاهزية الفقاسة؟',
         `✅ *فقاسة جاهزة بعد الصيانة*\n🏭 ${inc.name}\n🔧 ${v.notes}\n💰 التكلفة: ${cost} ريال`), 100);
     }
   });
+  toggleField('partOther', false);
 }
