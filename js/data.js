@@ -416,6 +416,7 @@ function expenseLabel(e) {
   const c = catOf(expenseCat(e));
   return c.key === 'feed' ? `${c.label} - ${expenseFeedType(e)}${e.bags ? ` (${e.bags} كيس)` : ''}` : c.key === 'maint' && e.part ? `${e.part}` : (e.category || c.label);
 }
+function totalDiscounts() { return round2(live(S.sales).reduce((s, x) => s + num(x.discount), 0)); }
 function totalSales() { return live(S.sales).reduce((s, x) => s + num(x.total), 0); }
 // المصروفات تشمل رسوم التحويل البنكية (تكلفة على المشروع)
 function totalExpenses() { return round2(live(S.expenses).reduce((s, x) => s + num(x.amount), 0) + totalFees()); }

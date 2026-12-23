@@ -289,6 +289,27 @@ const daysAgo = d => { const x = new Date(); x.setDate(x.getDate() - d); return 
   ok(season.costByCat && season.costByCat.feed === 1860 && season.costByCat.maint === 75, 'closed season keeps feed and maintenance totals');
   ok(await A.evaluate(() => getPastSeasonsHtml().includes('أعلاف 1,860')), 'past season shows feed cost');
 
+  // ===== Sale with goodwill discount (100 × 4 but 350 received) =====
+  await A.click('#nav-archive');
+  await A.click('text=💵 بيع');
+  await A.fill('#mf_bird', 'دجاج');
+  await A.fill('#mf_qty', '100');
+  await A.fill('#mf_price', '4');
+  ok((await A.inputValue('#mf_received')) === '400', 'received amount pre-fills with quantity × price');
+  await A.fill('#mf_received', '350');
+  ok((await A.locator('#mf_received_hint').innerText()).includes('خصم (تسامح): 50'), 'form shows the 50 riyal discount');
+  await submitModal(A); await noWhatsApp(A);
+  const sl = await A.evaluate(() => Object.values(S.sales).find(x => x.qty === 100 && !x.voided));
+  ok(sl && sl.total === 350 && sl.discount === 50 && sl.unitPrice === 4, 'sale stored as 350 received with 50 discount');
+  const arch = await text(A, '#archiveList');
+  ok(arch.includes('خصم 50') && arch.includes('خصومات التسامح'), 'sales list and summary show the discount');
+  // no unit price: only total received
+  await A.click('text=💵 بيع');
+  await A.fill('#mf_bird', 'دجاج'); await A.fill('#mf_qty', '30'); await A.fill('#mf_received', '100');
+  ok((await A.locator('#mf_received_hint').innerText()).includes('3.33'), 'without a price, average price per chick is shown');
+  await submitModal(A); await noWhatsApp(A);
+  ok(await A.evaluate(() => Object.values(S.sales).some(x => x.qty === 30 && x.total === 100 && !x.discount)), 'sale with total only is stored without a discount');
+
   // ===== Removing partner revokes access live =====
   await A.click('#nav-settings');
   await A.locator('.money-row', { hasText: 'ali@gmail.com' }).locator('text=إزالة').click();
