@@ -1,4 +1,4 @@
-const CACHE_NAME = 'egg-hatchery-v29';
+const CACHE_NAME = 'egg-hatchery-v31';
 const BASE = '/egg-hatchery/';
 const ASSETS = [
   '', 'index.html', 'style.css', 'firebase-config.js', 'manifest.json', 'icon.svg',
@@ -12,7 +12,8 @@ const SDK = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll([...ASSETS, ...SDK])));
+  // نسخة كاملة متطابقة من ملفات الإصدار الجديد (تجاوز ذاكرة المتصفح العادية)
+  event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll([...ASSETS.map(u => new Request(u, { cache: 'reload' })), ...SDK])));
   self.skipWaiting();
 });
 
@@ -30,13 +31,14 @@ self.addEventListener('fetch', event => {
     event.respondWith(caches.match(req).then(r => r || fetch(req)));
     return;
   }
-  // ملفات البرنامج: من الشبكة أولاً (لتصل التحديثات فوراً) ثم من الذاكرة بلا إنترنت
+  // ملفات البرنامج: من النسخة المحفوظة فوراً (لا انتظار للشبكة إطلاقاً).
+  // التحديثات تصل كإصدار كامل عبر تثبيت sw.js الجديد، ثم يعيد البرنامج تحميل نفسه.
   if (url.origin === location.origin) {
     event.respondWith(
-      fetch(req).then(res => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put(req, copy)); }
+      caches.match(req, { ignoreSearch: true }).then(cached => cached || fetch(req).then(res => {
+        if (res.ok && url.pathname.startsWith(BASE)) { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put(req, copy)); }
         return res;
-      }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match(BASE + 'index.html')))
+      }).catch(() => req.mode === 'navigate' ? caches.match(BASE + 'index.html') : Response.error()))
     );
   }
   // كل ما عدا ذلك (تسجيل الدخول، قاعدة البيانات) يمر مباشرة دون تدخل

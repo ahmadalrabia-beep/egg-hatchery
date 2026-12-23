@@ -148,7 +148,14 @@ async function signOutUser() {
 let subs = [];
 function listen(ref, key, transform) {
   const cb = snap => { S[key] = transform ? transform(snap) : withIds(snap.val()); markLoaded(key); scheduleRender(); };
-  const err = e => { console.error(key, e); if (e.code === 'PERMISSION_DENIED') handleLostAccess(); };
+  const err = e => {
+    console.error(key, e);
+    markLoaded(key);
+    if (e.code === 'PERMISSION_DENIED') {
+      if (key === 'members') handleLostAccess();   // لم يعد عضواً
+      else toast('⛔ تعذر تحميل ' + (PART_NAMES[key] || key) + ': القواعد في Firebase تحتاج تحديثاً.', { error: true });
+    }
+  };
   ref.on('value', cb, err);
   subs.push(() => ref.off('value', cb));
 }
@@ -157,14 +164,43 @@ function detachAll() { subs.forEach(f => f()); subs = []; seasonSubs.forEach(f =
 const BASE_KEYS = ['members', 'profiles', 'meta', 'birds', 'incubators', 'batches', 'bookings', 'contacts', 'maintenance', 'seasons', 'dailyChecks', 'logs'];
 const SEASON_KEYS = ['lots', 'sales', 'expenses', 'settlements', 'adjustments', 'mortality'];
 const loaded = new Set();
-let liveReady = false;   // وصلت البيانات من الخادم (وليس من الذاكرة المحلية فقط)
+let liveReady = false;     // وصلت البيانات الأساسية من الخادم
+let fullyLoaded = false;   // وصلت كل الأجزاء
+// يكفي هذا لفتح البرنامج؛ بقية الأجزاء تظهر فور وصولها
+const CORE_KEYS = ['members', 'profiles', 'birds', 'incubators', 'batches'];
+const PART_NAMES = { members: 'الشركاء', profiles: 'الملفات', meta: 'الموسم', birds: 'الطيور', incubators: 'الفقاسات', batches: 'الدفعات', bookings: 'الحجوزات', contacts: 'الدليل', maintenance: 'الصيانة', seasons: 'المواسم', dailyChecks: 'التفقد', logs: 'السجل', lots: 'الدفعات الفاقسة', sales: 'المبيعات', expenses: 'المشتريات', settlements: 'الإيداعات', adjustments: 'الذمم', mortality: 'النفوق' };
+const ALL_KEYS = [...BASE_KEYS, ...SEASON_KEYS];
+function setLoadingStatus(text) {
+  const el = document.getElementById('loadingStatus');
+  if (el) el.textContent = text;
+}
 function markLoaded(key) {
   loaded.add(key);
-  if (!liveReady && BASE_KEYS.every(k => loaded.has(k)) && S.meta && SEASON_KEYS.every(k => loaded.has(k))) {
+  if (!liveReady) setLoadingStatus(`تحميل البيانات (${ALL_KEYS.filter(k => loaded.has(k)).length} من ${ALL_KEYS.length})…`);
+  if (!liveReady && S.meta && CORE_KEYS.every(k => loaded.has(k))) {
     liveReady = true;
     S.ready = true;
     onDataReady();
   }
+  if (!fullyLoaded && S.meta && ALL_KEYS.every(k => loaded.has(k))) {
+    fullyLoaded = true;
+    if (typeof updateConnectionBadge === 'function') updateConnectionBadge();
+    setTimeout(runDailyBackup, 3000);
+  }
+}
+const pendingParts = () => ALL_KEYS.filter(k => !loaded.has(k)).map(k => PART_NAMES[k] || k);
+// إذا لم يفتح البرنامج خلال 12 ثانية نعرض ما الذي تأخر مع زر إعادة المحاولة
+let startWatchdog = null;
+function armStartWatchdog() {
+  clearTimeout(startWatchdog);
+  startWatchdog = setTimeout(() => {
+    if (S.ready) return;
+    const box = document.getElementById('loadingHelp');
+    if (box) {
+      box.style.display = 'block';
+      document.getElementById('loadingPending').textContent = 'لم يصل بعد: ' + (pendingParts().join('، ') || 'التحقق من الحساب');
+    }
+  }, 12000);
 }
 
 let seasonSubs = [], subscribedSeason = null, subscribedDay = null;
@@ -175,7 +211,7 @@ function subscribeSeason(seasonId) {
   SEASON_KEYS.forEach(k => {
     const ref = db.ref(k).orderByChild('seasonId').equalTo(seasonId);
     const cb = snap => { S[k] = withIds(snap.val()); markLoaded(k); scheduleRender(); };
-    ref.on('value', cb, e => console.error(k, e));
+    ref.on('value', cb, e => { console.error(k, e); markLoaded(k); if (e.code === 'PERMISSION_DENIED') toast('⛔ تعذر تحميل ' + (PART_NAMES[k] || k) + ': القواعد في Firebase تحتاج تحديثاً.', { error: true }); });
     seasonSubs.push(() => ref.off('value', cb));
   });
 }
@@ -241,13 +277,13 @@ function handleLostAccess() {
 // ---------- مراقبة حالة الدخول ----------
 function startAuth() {
   auth.onAuthStateChanged(async user => {
-    if (!user) { S.me = null; showScreen('login'); return; }
+    if (!user) { S.me = null; clearTimeout(startWatchdog); showScreen('login'); return; }
     const key = emailKey(user.email);
     S.me = { uid: user.uid, email: user.email, key, name: user.displayName || user.email, photo: user.photoURL || '' };
 
     // فتح سريع من الذاكرة المحلية (يعمل بلا إنترنت)
     if (loadCache(user.uid) && S.meta) { S.ready = true; showScreen('app'); renderAll(); }
-    else showScreen('loading');
+    else { showScreen('loading'); setLoadingStatus('التحقق من الحساب…'); armStartWatchdog(); }
 
     // التحقق من العضوية من الخادم (غير العضو لا يستطيع القراءة أصلاً فيُرفض الطلب)
     let isMember = false, offline = false;
@@ -298,7 +334,7 @@ function onDataReady() {
   setTimeout(ensureCatalog, 1500);
   setTimeout(() => { if (typeof subscribePush === 'function') subscribePush(); }, 2500);
   renderAll();
-  setTimeout(runDailyBackup, 4000);
+
 }
 
 // ---------- الكتابة ----------
@@ -438,7 +474,7 @@ function snapshotData() {
   return o;
 }
 async function runDailyBackup() {
-  if (!S.ready || !S.connected) return;
+  if (!S.ready || !S.connected || !fullyLoaded) return;   // لا نأخذ نسخة ناقصة
   const ref = db.ref('backups/' + getTodayStr());
   try {
     const snap = await ref.child('byName').once('value');
