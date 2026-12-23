@@ -14,7 +14,7 @@ function renderArchive() {
     getPartnersFinanceHtml() + getSummaryHtml() + getCostsHtml() +
     (openLots.length ? `<div class="section-title">🐥 دفعات بها صيصان (${openLots.length})</div>` + openLots.map(lotCard).join('') : '') +
     getBookingsHtml() +
-    getMoneyListHtml('sales', '💵 المبيعات', s => `<strong>${esc(s.birdName)}</strong> ${esc(s.qty)} × ${esc(s.unitPrice)} = <strong>${fmtMoney(s.total)}</strong><br><span class="tiny muted">${esc(s.date)} | البائع: ${esc(s.byName)} | المشتري: ${esc(s.buyer || '-')} | ${s.recvVia === 'transfer' ? '📲 تحويل' : '💵 نقداً'}</span>`) +
+    getMoneyListHtml('sales', '💵 المبيعات', s => `<strong>${esc(s.birdName)}</strong> ${esc(s.qty)} × ${esc(s.unitPrice)}${s.discount ? ` − خصم ${esc(s.discount)}` : ''} = <strong>${fmtMoney(s.total)}</strong><br><span class="tiny muted">${esc(s.date)} | البائع: ${esc(s.byName)} | المشتري: ${esc(s.buyer || '-')} | ${s.recvVia === 'transfer' ? '📲 تحويل' : '💵 نقداً'}</span>`) +
     getMoneyListHtml('expenses', '🛒 المشتريات والمصروفات', e => { const c = catOf(expenseCat(e)); const sub = c.key === 'feed' ? ' - ' + expenseFeedType(e) + (e.bags ? ` (${e.bags} كيس × ${e.bagPrice})` : '') : c.key === 'maint' && e.part ? ` - ${e.part} (${e.incName || ''})` : ''; const src = { bank_transfer: '🏦 تحويل', bank_card: '💳 بطاقة المشروع', custody: '💵 من نقد المبيعات' }[payFromOf(e)]; return `${c.icon} <strong>${esc(c.key === 'other' ? (e.category || c.label) : c.label)}</strong>${esc(sub)} ${fmtMoney(e.amount)}${e.fee ? ` <span class="tiny muted">+ رسوم ${esc(e.fee)}</span>` : ''}<br><span class="tiny muted">${esc(e.details || '-')} | ${esc(e.date)} | ${esc(e.byName)} | ${src}</span>`; }) +
     getMoneyListHtml('mortality', '⚠️ النفوق', m => `<strong>${esc(m.birdName)}</strong>: ${esc(m.qty)} صوص<br><span class="tiny muted">${esc(m.reason || '-')} | ${esc(m.date)} | ${esc(m.byName)}</span>`) +
     getBirdPerformanceHtml() + getMaintenanceHistoryHtml() + getPastSeasonsHtml() +
@@ -61,6 +61,7 @@ function getSummaryHtml() {
       <div>💵 المبيعات: <strong class="ok-text">${fmtMoney(sales)}</strong></div>
       <div>🛒 المشتريات: <strong class="danger">${fmtMoney(exp)}</strong></div>
     </div>
+    ${totalDiscounts() ? `<div class="small" style="margin-top:6px;">🤝 خصومات التسامح: <strong>${fmtMoney(totalDiscounts())}</strong> <span class="muted tiny">(غير محسوبة في المبيعات)</span></div>` : ''}
     <div class="summary-net">📈 صافي الربح: <strong class="${net >= 0 ? 'ok-text' : 'danger'}">${fmtMoney(net)}</strong></div>
   </div>`;
 }
@@ -98,7 +99,7 @@ function askVoid(coll, id) {
 // التعديل = إلغاء القديم وتسجيل جديد (المبالغ محمية من التغيير المباشر)
 function editMoney(coll, id) {
   const x = S[coll][id]; if (!x) return;
-  if (coll === 'sales') return saleForm({ lotId: x.lotId || '', birdName: x.birdName, qty: x.qty, unitPrice: x.unitPrice, buyer: x.buyer, date: x.date, recvVia: x.recvVia, replaces: id });
+  if (coll === 'sales') return saleForm({ lotId: x.lotId || '', birdName: x.birdName, qty: x.qty, unitPrice: x.unitPrice, total: x.total, buyer: x.buyer, date: x.date, recvVia: x.recvVia, replaces: id });
   if (coll === 'expenses') return expenseForm({ cat: expenseCat(x), category: x.category, details: x.details, amount: x.amount, date: x.date, feedType: x.feedType || (expenseCat(x) === 'feed' ? expenseFeedType(x) : ''), bags: x.bags, bagPrice: x.bagPrice, incubatorId: x.incubatorId, part: x.part, payFrom: payFromOf(x), fee: x.fee, replaces: id });
 }
 
@@ -110,38 +111,60 @@ function saleForm(p) {
   const lots = vals(S.lots).filter(l => lotStats(l).remaining > 0 || l.id === p.lotId);
   const old = p.replaces ? S.sales[p.replaces] : null;
   const maxFor = lotId => { const l = S.lots[lotId]; if (!l) return Infinity; return lotStats(l).remaining + (old && old.lotId === lotId ? num(old.qty) : 0); };
+  let receivedTouched = p.total != null;   // عند التعديل نحتفظ بالمبلغ المستلم كما هو
+  const r2 = v => Math.round(v * 100) / 100;
+  const refresh = (v, fromReceived) => {
+    if (fromReceived) receivedTouched = v.received !== '';
+    const gross = v.qty !== '' && v.price !== '' ? r2(num(v.qty) * num(v.price)) : null;
+    const rec = document.getElementById('mf_received');
+    if (!receivedTouched && rec && gross != null) { rec.value = gross; v.received = gross; }
+    const got = v.received === '' ? null : num(v.received);
+    let h = '';
+    if (gross != null) h = `الإجمالي حسب السعر: ${gross} ريال`;
+    if (gross != null && got != null && got < gross) h += ` — خصم (تسامح): ${r2(gross - got)} ريال`;
+    if (gross == null && got != null && num(v.qty) > 0) h = `متوسط سعر الحبة: ${r2(got / num(v.qty))} ريال`;
+    setFormHint('received', h);
+  };
   openForm({
     title: p.replaces ? '✏️ تعديل عملية بيع' : '💵 تسجيل بيع',
-    hint: p.replaces ? 'سيُلغى التسجيل القديم ويُحفظ هذا مكانه، ويبقى القديم مشطوباً في السجل.' : 'يُسجَّل المبلغ في عهدتك حتى تودعه في البنك.',
+    hint: p.replaces ? 'سيُلغى التسجيل القديم ويُحفظ هذا مكانه، ويبقى القديم مشطوباً في السجل.' : 'يُسجَّل المبلغ المستلم بيدك حتى تودعه في حساب المشروع.',
+    noAutofocus: true,
     fields: [
       { id: 'lot', label: 'من دفعة', type: 'select', value: p.lotId || '', options: [['', 'مخزون سابق / غير مرتبط بدفعة'], ...lots.map(l => [l.id, `${l.birdName} - فقس ${l.endDate} (المتبقي ${maxFor(l.id)})`])],
         onInput: v => { if (v.lot) { const l = S.lots[v.lot]; document.getElementById('mf_bird').value = l.birdName; setFormHint('qty', `المتاح: ${maxFor(v.lot)}`); } else setFormHint('qty', ''); } },
       { id: 'bird', label: 'الصنف', value: p.birdName || '', required: true, placeholder: 'مثال: بط مسكوفي' },
-      { id: 'qty', label: 'الكمية', type: 'number', min: 1, value: p.qty || '', required: true, half: true, hint: p.lotId ? `المتاح: ${maxFor(p.lotId)}` : '' ,
-        onInput: v => setFormHint('total', v.qty && v.price !== '' ? `الإجمالي: ${num(v.qty) * num(v.price)} ريال` : '') },
-      { id: 'price', label: 'سعر الحبة (ريال)', type: 'number', min: 0, step: '0.01', value: p.unitPrice ?? '', required: true, half: true,
-        onInput: v => setFormHint('total', v.qty && v.price !== '' ? `الإجمالي: ${num(v.qty) * num(v.price)} ريال` : '') },
+      { id: 'qty', label: 'الكمية', type: 'number', min: 1, value: p.qty || '', required: true, half: true, hint: p.lotId ? `المتاح: ${maxFor(p.lotId)}` : '', onInput: v => refresh(v) },
+      { id: 'price', label: 'سعر الحبة (اختياري)', type: 'number', min: 0, step: '0.01', value: p.unitPrice ?? '', half: true, onInput: v => refresh(v) },
+      { id: 'received', label: 'المبلغ المستلم فعلاً (ريال)', type: 'number', min: 0, step: '0.01', value: p.total ?? '', required: true, hint: '',
+        onInput: v => refresh(v, true) },
       { id: 'buyer', label: 'المشتري (اختياري)', value: p.buyer || '', half: true },
       { id: 'date', label: 'التاريخ', type: 'date', value: p.date || getTodayStr(), required: true, half: true },
-      { id: 'recv', label: 'استلمت المبلغ', type: 'select', value: p.recvVia || (() => { try { return localStorage.getItem('eh_recv_' + S.me.uid) || 'cash'; } catch (e) { return 'cash'; } })(), options: [['cash', '💵 نقداً'], ['transfer', '📲 تحويل إلى حسابي']] },
-      { id: 'total', type: 'info', html: '<small class="hint" id="mf_total_hint"></small>' }
+      { id: 'recv', label: 'طريقة الاستلام', type: 'select', value: p.recvVia || (() => { try { return localStorage.getItem('eh_recv_' + S.me.uid) || 'cash'; } catch (e) { return 'cash'; } })(), options: [['cash', '💵 نقداً'], ['transfer', '📲 تحويل إلى حسابي']] },
+      { type: 'info', html: '<p class="tiny muted">إذا تسامحت مع المشتري فاكتب المبلغ الذي استلمته فعلاً، ويُسجَّل الفرق خصماً تلقائياً.</p>' }
     ],
     onSubmit: v => {
-      const qty = num(v.qty), price = num(v.price);
+      const qty = num(v.qty);
       if (!Number.isInteger(qty) || qty <= 0) return 'الكمية غير صحيحة.';
-      if (price < 0) return 'السعر غير صحيح.';
       if (v.lot && qty > maxFor(v.lot)) return `المتبقي في هذه الدفعة ${maxFor(v.lot)} فقط (بعد خصم المباع والنافق).`;
-      const total = Math.round(qty * price * 100) / 100;
-      const rec = { birdName: v.bird.slice(0, 80), qty, unitPrice: price, total, buyer: (v.buyer || 'عميل نقدي').slice(0, 80), date: v.date, recvVia: v.recv === 'transfer' ? 'transfer' : 'cash' };
+      if (v.received === '' || num(v.received) < 0) return 'اكتب المبلغ المستلم.';
+      const total = r2(num(v.received));
+      const hasPrice = v.price !== '' && num(v.price) > 0;
+      const unitPrice = hasPrice ? num(v.price) : r2(total / qty);
+      const gross = r2(qty * unitPrice);
+      const discount = hasPrice && gross > total ? r2(gross - total) : 0;
+      const rec = { birdName: v.bird.slice(0, 80), qty, unitPrice, total, buyer: (v.buyer || 'عميل نقدي').slice(0, 80), date: v.date, recvVia: v.recv === 'transfer' ? 'transfer' : 'cash' };
+      if (discount > 0) rec.discount = discount;
       try { localStorage.setItem('eh_recv_' + S.me.uid, rec.recvVia); } catch (e) { /* */ }
       if (v.lot) rec.lotId = v.lot;
       if (p.replaces) voidMoney('sales', p.replaces, 'استُبدلت بتعديل');
-      const id = createMoney('sales', rec, `💰 ${p.replaces ? 'عدّل بيعاً إلى' : 'بيع'}: ${qty} ${rec.birdName} بمبلغ ${total} ريال`);
-      toast(`✅ بيع ${qty} بـ ${total} ريال`, p.replaces ? {} : { undo: () => voidMoney('sales', id, 'تراجع فوري', `تراجع عن بيع ${qty} ${rec.birdName}`) });
+      const dTxt = discount ? ` (بعد خصم ${discount})` : '';
+      const id = createMoney('sales', rec, `💰 ${p.replaces ? 'عدّل بيعاً إلى' : 'بيع'}: ${qty} ${rec.birdName} بمبلغ ${total} ريال${dTxt}`);
+      toast(`✅ بيع ${qty} بـ ${total} ريال${dTxt}`, p.replaces ? {} : { undo: () => voidMoney('sales', id, 'تراجع فوري', `تراجع عن بيع ${qty} ${rec.birdName}`) });
       if (!p.replaces) setTimeout(() => offerWhatsApp('إرسال إشعار البيع للمجموعة؟',
-        `💰 *إشعار مبيعات - المفقس*\n📅 ${v.date}\n👤 البائع: *${myName()}*\n🐣 الصنف: ${rec.birdName}\n📦 الكمية: *${qty}* × ${price} ريال\n💵 الإجمالي: *${total} ريال*\n🤝 المشتري: ${rec.buyer}`), 100);
+        `💰 *إشعار مبيعات - المفقس*\n📅 ${v.date}\n👤 البائع: *${myName()}*\n🐣 الصنف: ${rec.birdName}\n📦 الكمية: *${qty}* × ${unitPrice} ريال${discount ? `\n🤝 خصم: ${discount} ريال` : ''}\n💵 المستلم: *${total} ريال*\n👥 المشتري: ${rec.buyer}`), 100);
     }
   });
+  if (p.total != null) refresh(readFormValues([{ id: 'qty', type: 'number' }, { id: 'price', type: 'number' }, { id: 'received', type: 'number' }]));
 }
 
 function recordMortality(lotId) {
@@ -316,11 +339,12 @@ function exportFinanceToExcel() {
   csv += row(['الملخص']) + row(['البيان', 'الحالة', 'المبلغ (ريال)']);
   csv += row(['رصيد البنك', 'متوفر', bankBalance()]);
   partnerList().forEach(p => { const b = partnerBalance(p.uid); csv += row([p.name, b > 0 ? 'بيده للمشروع' : b < 0 ? 'له على المشروع' : 'لا شيء بيده', Math.abs(b)]); });
+  if (totalDiscounts()) csv += row(['خصومات التسامح', '', totalDiscounts()]);
   csv += row(['إجمالي المبيعات', '', totalSales()]) + row(['إجمالي المصروفات', '', totalExpenses()]) + row(['صافي الربح', '', totalSales() - totalExpenses()]) + '\n';
   csv += costCsvRows(row);
   csv += row(['العمليات']) + row(['التاريخ', 'النوع', 'البند', 'الكمية', 'المبلغ', 'الشريك', 'ملاحظات', 'الحالة']);
   const all = [
-    ...vals(S.sales).map(s => [s.date, 'بيع', s.birdName, s.qty, s.total, s.byName, 'المشتري: ' + (s.buyer || ''), s]),
+    ...vals(S.sales).map(s => [s.date, 'بيع', s.birdName, s.qty, s.total, s.byName, 'المشتري: ' + (s.buyer || '') + (s.discount ? ` | خصم ${s.discount}` : ''), s]),
     ...vals(S.expenses).map(e => { const c = catOf(expenseCat(e)); return [e.date, 'مصروف - ' + c.label + ' - ' + ({ bank_transfer: 'تحويل من البنك', bank_card: 'بطاقة المشروع', custody: 'من العهدة' }[payFromOf(e)]) + (e.fee ? ` (رسوم ${e.fee})` : ''), c.key === 'feed' ? expenseFeedType(e) : c.key === 'maint' ? (e.part || e.category) : e.category, e.bags || '-', e.amount, e.byName, e.details, e]; }),
     ...vals(S.settlements).map(s => [s.date, num(s.amount) >= 0 ? 'إيداع في البنك' : 'سحب من البنك', s.partnerName, '-', s.amount, s.byName, (s.fee ? `رسوم ${s.fee} ` : '') + (s.note || ''), s]),
     ...vals(S.adjustments).map(a => [a.date, 'ذمة سابقة', a.partnerName, '-', a.amount, a.byName, a.note || '', a]),

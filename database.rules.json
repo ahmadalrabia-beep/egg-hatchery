@@ -126,6 +126,9 @@
         },
         "recvVia": {
           ".validate": "newData.isString() && newData.val().matches(/^(cash|transfer)$/) && (!data.exists() || newData.val() == data.val())"
+        },
+        "discount": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() == data.val())"
         }
       }
     },

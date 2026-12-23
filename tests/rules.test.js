@@ -86,6 +86,9 @@ W(OWNER, { 'expenses/e2/bags': 1 }, false, 'cannot change number of bags after r
 W(OWNER, { 'expenses/e5': { cat: 'feed', category: 'أعلاف', feedType: 'بياض', bags: 5, bagPrice: 50, payFrom: 'bank_transfer', fee: 0.58, details: '-', amount: 250, seasonId: 's1', date: '2026-12-15', by: 'u_owner', byName: 'Ahmad', at: TS } }, true, 'backdated bank-transfer purchase with fee');
 W(OWNER, { 'expenses/e5/fee': 0 }, false, 'cannot change the fee after recording');
 W(OWNER, { 'expenses/e6': { cat: 'other', category: 'x', payFrom: 'friend', details: '-', amount: 5, seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'Ahmad', at: TS } }, false, 'unknown payment source rejected');
+W(OWNER, { 'sales/s10': { birdName: 'بط', qty: 100, unitPrice: 4, total: 350, discount: 50, buyer: 'x', recvVia: 'cash', seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'n', at: TS } }, true, 'sale with a goodwill discount');
+W(OWNER, { 'sales/s10/discount': 0 }, false, 'cannot change the discount afterwards');
+W(OWNER, { 'sales/s11': { birdName: 'بط', qty: 1, unitPrice: 4, total: 9, discount: -5, buyer: 'x', recvVia: 'cash', seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'n', at: TS } }, false, 'negative discount rejected');
 W(OWNER, { 'sales/s9': { birdName: 'بط', qty: 2, unitPrice: 5, total: 10, buyer: 'x', recvVia: 'transfer', seasonId: 's1', date: '2026-12-20', by: 'u_owner', byName: 'n', at: TS } }, true, 'sale received by transfer');
 W(PARTNER, { 'catalog/feedTypes/x': { name: 'علف جديد', order: 4 } }, true, 'member adds a feed type');
 W(OUT, { 'catalog/feedTypes/y': { name: 'x', order: 5 } }, false, 'stranger cannot change the lists');
