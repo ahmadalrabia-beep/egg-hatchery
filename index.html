@@ -15,7 +15,9 @@
 <body>
 
 <!-- شاشات ما قبل الدخول -->
-<div id="screen-loading" class="login-overlay"><div class="login-box center"><div class="spinner"></div><p>جارٍ التحميل…</p></div></div>
+<div id="screen-loading" class="login-overlay"><div class="login-box center"><div class="spinner"></div><p id="loadingStatus">جارٍ التحميل…</p>
+  <div id="loadingHelp" style="display:none;"><p class="small muted" id="loadingPending"></p><p class="tiny muted">الاتصال بقاعدة البيانات بطيء. أعد المحاولة، وإن تكرر صوّر هذه الشاشة.</p><button class="btn btn-primary" onclick="location.reload()">إعادة المحاولة 🔄</button></div>
+</div></div>
 
 <div id="screen-login" class="login-overlay" style="display:none;">
   <div class="login-box center">

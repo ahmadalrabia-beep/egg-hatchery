@@ -57,7 +57,8 @@ function renderAll() {
 function updateConnectionBadge() {
   const b = document.getElementById('connBadge');
   const bar = document.getElementById('offlineBar');
-  if (b) { b.textContent = S.connected ? '🟢' : '🔴'; b.title = S.connected ? 'متصل' : 'بلا اتصال'; }
+  const syncing = S.connected && typeof fullyLoaded !== 'undefined' && !fullyLoaded;
+  if (b) { b.textContent = !S.connected ? '🔴' : syncing ? '🟡' : '🟢'; b.title = !S.connected ? 'بلا اتصال' : syncing ? 'جارٍ تحديث البيانات…' : 'متصل'; }
   if (bar) bar.style.display = S.connected || !S.ready ? 'none' : 'block';
   if (S.connected && S.ready) setTimeout(runDailyBackup, 3000);
 }
@@ -160,7 +161,25 @@ setInterval(() => {
 }, 60 * 60 * 1000);
 
 // ---------- التشغيل ----------
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+// خدمة العمل بدون إنترنت: البرنامج يفتح من النسخة المحفوظة فوراً، والإصدار الجديد يُحمَّل في الخلفية
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    // فحص التحديث عند العودة للبرنامج وكل ساعة
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+  }).catch(console.error);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;   // أول تثبيت: لا حاجة لإعادة التحميل
+    const reloadNow = () => { if (!reloading) { reloading = true; location.reload(); } };
+    const busy = () => document.getElementById('modal')?.classList.contains('open') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    if (!busy()) return reloadNow();
+    toast('⬆️ يوجد تحديث جديد للبرنامج', { undo: reloadNow });
+    const box = document.querySelector('#toast .toast button'); if (box) box.textContent = 'تحديث الآن';
+    const wait = setInterval(() => { if (!busy()) { clearInterval(wait); reloadNow(); } }, 5000);
+  });
+}
 if (/PASTE_/.test(JSON.stringify(FIREBASE_CONFIG))) {
   showLoginError('لم تُضبط إعدادات Firebase بعد (firebase-config.js).');
 } else {
